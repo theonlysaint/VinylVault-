@@ -28,7 +28,7 @@
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
   }
-/**/
+
   * {
     box-sizing: border-box;
     margin: 0;
@@ -435,7 +435,7 @@
   }
   .crate-stage {
     position: relative;
-    height: 296px;
+    height: 356px;
     border-radius: 15px;
     background: radial-gradient(circle at 50% 25%, #20144d 0%, #0a061b 82%);
     border: 1px solid var(--border-subtle);
@@ -447,9 +447,9 @@
   .crate-back-box {
     position: absolute;
     left: 50%;
-    bottom: 66px;
-    width: 236px;
-    height: 186px;
+    bottom: 62px;
+    width: 290px;
+    height: 244px;
     transform: translateX(-50%);
     background: linear-gradient(180deg, #0b061d 0%, #070413 100%);
     border: 1px solid rgba(139, 92, 246, 0.28);
@@ -463,7 +463,7 @@
     left: 0;
     right: 0;
     top: 0;
-    bottom: 64px;
+    bottom: 60px;
     overflow: hidden;
     perspective: 900px;
     z-index: 10;
@@ -471,10 +471,10 @@
   .crate-record {
     position: absolute;
     left: 50%;
-    bottom: -10px;
-    width: 204px;
-    height: 204px;
-    margin-left: -102px;
+    bottom: -8px;
+    width: 264px;
+    height: 264px;
+    margin-left: -132px;
     border-radius: 9px;
     overflow: hidden;
     background: #0d0724;
@@ -1075,7 +1075,7 @@
           <div style="font-size:11px;color:var(--text-muted);">Inquadra la copertina dentro il riquadro ambra</div>
         </div>
       </div>
-      <button class="btn btn-amber" style="margin-bottom:10px;padding:13px;font-size:14px;" onclick="captureAndAnalyzeAI()">Scatta & Analizza con AI</button>
+      <button id="btnCaptureAI" class="btn btn-amber" style="margin-bottom:10px;padding:13px;font-size:14px;" onclick="captureAndAnalyzeAI()">Scatta & Analizza con AI</button>
       <label class="btn-subtle-gallery">
         <span>Oppure carica da raccolta foto / galleria</span>
         <input type="file" accept="image/*" style="display:none;" onchange="handleGalleryUpload(event)">
@@ -1109,7 +1109,7 @@
     </div>
 
     <!-- FORM DETTAGLI -->
-    <div class="card">
+    <div class="card" id="addFormCard" style="scroll-margin-top:84px;">
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
         <img id="formCoverPreview" class="vinyl-cover" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect width='80' height='80' fill='%230d0724'/%3E%3Ccircle cx='40' cy='40' r='26' fill='%231e1b4b' stroke='%23f59e0b' stroke-width='2'/%3E%3Ccircle cx='40' cy='40' r='7' fill='%23f59e0b'/%3E%3C/svg%3E" alt="Cover">
         <div style="flex:1;">
@@ -1117,6 +1117,8 @@
           <div style="font-size:11px;color:var(--text-muted);">Dopo la scansione AI o la selezione da Discogs, vengono caricati copertina ufficiale e prezzo medio (VG+).</div>
         </div>
       </div>
+      <button type="button" class="btn btn-outline" style="width:100%;margin-bottom:10px;border-color:var(--blue-neon);color:var(--blue-neon);font-size:12px;padding:8px 10px;" onclick="searchAddFormAlternativeCovers()">Scegli copertina alternativa da Discogs</button>
+      <div id="addAltCoverPicker" style="display:none;margin-bottom:10px;"></div>
 
       <div class="ac-wrap">
         <label class="label">Artista *</label>
@@ -1472,6 +1474,7 @@
   function switchTab(tabName) {
     if (!TAB_ORDER.includes(tabName)) return;
     if (tabName !== 'shelf') stopShelfAnim();
+    if (tabName !== 'add') stopAllCameras();
     state.activeTab = tabName;
     document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
@@ -1680,8 +1683,6 @@
               </div>
             `).join('')}
           </div>
-          <button class="stage-nav-btn stage-nav-prev" type="button" onclick="stepShelfAnim(-1)" aria-label="Precedente">‹</button>
-          <button class="stage-nav-btn stage-nav-next" type="button" onclick="stepShelfAnim(1)" aria-label="Successivo">›</button>
           <div class="crate-front-wall">
             <div class="crate-handle"></div>
             <div class="crate-wall-meta">
@@ -2375,7 +2376,7 @@
   }
 
   /* AUTOCOMPILAMENTO CON PREZZO MEDIO DISCOGS */
-  async function selectDiscogsAC(target, index) {
+  async function selectDiscogsAC(target, index, scrollToForm) {
     const r = (window._lastAcResults || [])[index];
     if (!r) return;
     document.getElementById(target === 'wish' ? 'acListWish' : 'acListAdd').style.display = 'none';
@@ -2386,15 +2387,12 @@
     const cover = r.cover_image || r.thumb || '';
     const genre = Array.isArray(r.genre) ? r.genre.join(' / ') : '';
 
-    const medianPrice = await fetchDiscogsMedianPrice(r.id);
-
     if (target === 'wish') {
       document.getElementById('wArtist').value = artist;
       document.getElementById('wTitle').value = title;
       if (cover) document.getElementById('wCover').value = cover;
       document.getElementById('wReleaseId').value = r.id || '';
       document.getElementById('wGenreYear').value = `${genre} ${r.year || ''}`.trim();
-      if (medianPrice) document.getElementById('wTargetPrice').value = medianPrice;
       updateWishExternalLinks();
     } else {
       document.getElementById('fArtist').value = artist;
@@ -2407,7 +2405,21 @@
         document.getElementById('fCoverData').value = cover;
         document.getElementById('formCoverPreview').src = cover;
       }
-      if (medianPrice) document.getElementById('fPrice').value = medianPrice;
+      if (scrollToForm) {
+        const formCard = document.getElementById('addFormCard');
+        if (formCard) {
+          formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    }
+
+    const medianPrice = await fetchDiscogsMedianPrice(r.id);
+    if (medianPrice) {
+      if (target === 'wish') {
+        document.getElementById('wTargetPrice').value = medianPrice;
+      } else {
+        document.getElementById('fPrice').value = medianPrice;
+      }
     }
     showToast(medianPrice
       ? `Compilato da Discogs • Prezzo medio € ${medianPrice}`
@@ -2485,6 +2497,7 @@
   }
 
   function switchAddMode(mode) {
+    stopAllCameras();
     ['ai', 'bar', 'cat'].forEach(m => {
       document.getElementById('seg-' + m).classList.toggle('active', m === mode);
       document.getElementById('add-mode-' + m).style.display = m === mode ? 'block' : 'none';
@@ -2514,8 +2527,11 @@
     });
     persistState();
     resetAddForm();
-    switchTab('shelf');
-    showToast('Vinile salvato nello Scaffale!');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (document.getElementById('seg-ai').classList.contains('active')) {
+      ensureAiCameraStarted();
+    }
+    showToast('Vinile salvato nello Scaffale! Pronto per il prossimo');
   }
 
   function saveFormDirectlyToWishlist() {
@@ -2550,17 +2566,132 @@
       document.getElementById(id).value = '';
     });
     document.getElementById('formCoverPreview').src = defaultCover();
+    const altPicker = document.getElementById('addAltCoverPicker');
+    if (altPicker) {
+      altPicker.style.display = 'none';
+      altPicker.innerHTML = '';
+    }
   }
 
-  /* FOTOCAMERA LIVE & GEMINI AI */
+  /* SCELTA COPERTINA ALTERNATIVA PRIMA DI SALVARE NELLO SCAFFALE */
+  async function searchAddFormAlternativeCovers() {
+    const picker = document.getElementById('addAltCoverPicker');
+    const artist = document.getElementById('fArtist').value.trim();
+    const title = document.getElementById('fTitle').value.trim();
+    const q = `${artist} ${title}`.trim();
+
+    picker.style.display = 'block';
+    if (!q) {
+      picker.innerHTML = '<div style="font-size:12px;color:var(--amber-glow);padding:4px 0;">Inserisci o scansiona prima Artista e Titolo per cercare copertine alternative.</div>';
+      return;
+    }
+
+    picker.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:6px 0;">Cerco copertine alternative su Discogs...</div>';
+    try {
+      const tokenParam = state.settings.discogsToken
+        ? `&token=${encodeURIComponent(state.settings.discogsToken)}`
+        : '';
+      const url = `https://api.discogs.com/database/search?q=${encodeURIComponent(q)}&type=release&format=Vinyl&per_page=14${tokenParam}`;
+      const res = await fetch(url, { headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' } });
+      const data = await res.json();
+      const vinylResults = (data.results || [])
+        .filter(r => isVinylOnly(r) && (r.cover_image || r.thumb) && !(r.cover_image || '').includes('spacer.gif'))
+        .slice(0, 8);
+
+      if (!vinylResults.length) {
+        picker.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Nessuna copertina alternativa trovata su Discogs.</div>';
+        return;
+      }
+
+      window._addAltCoverResults = vinylResults;
+      picker.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="label" style="margin:0;">Seleziona copertina (${vinylResults.length} trovate):</span>
+          <button type="button" class="btn btn-outline" style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('addAltCoverPicker').style.display='none'">Chiudi</button>
+        </div>
+        <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-subtle);border-radius:11px;background:var(--bg-input);">
+          ${vinylResults.map((r, i) => `
+            <div class="ac-item" onclick="applyAddFormAlternativeCover(${i})">
+              <img class="ac-thumb" style="width:48px;height:48px;" src="${r.cover_image || r.thumb}" alt="">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title)}</div>
+                <div style="font-size:10px;color:var(--amber-glow);">${esc(r.year || 'N/D')} • ${esc(r.country || '')} • ${esc((r.label || [])[0] || '')} ${esc(r.catno || '')}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (e) {
+      picker.innerHTML = '<div style="font-size:12px;color:var(--rose);">Errore durante la ricerca copertine su Discogs.</div>';
+    }
+  }
+
+  async function applyAddFormAlternativeCover(idx) {
+    const r = (window._addAltCoverResults || [])[idx];
+    if (!r) return;
+
+    const cover = r.cover_image || r.thumb || '';
+    if (cover) {
+      document.getElementById('fCoverData').value = cover;
+      document.getElementById('formCoverPreview').src = cover;
+    }
+    if (r.id) document.getElementById('fReleaseId').value = r.id;
+    if (r.year && !document.getElementById('fYear').value) document.getElementById('fYear').value = r.year;
+    if ((r.label || r.catno) && !document.getElementById('fLabel').value) {
+      document.getElementById('fLabel').value = `${(r.label || [])[0] || ''} ${r.catno || ''}`.trim();
+    }
+
+    document.getElementById('addAltCoverPicker').style.display = 'none';
+    showToast('Copertina aggiornata! Aggiorno prezzo medio...');
+    const medianPrice = await fetchDiscogsMedianPrice(r.id);
+    if (medianPrice) {
+      document.getElementById('fPrice').value = medianPrice;
+      showToast(`Copertina scelta • Prezzo medio € ${medianPrice}`);
+    }
+  }
+
+  /* FOTOCAMERA LIVE & GEMINI AI (GESTIONE PULITA STREAM & TIMEOUT) */
   let activeStream = null;
+  let barcodeScanInterval = null;
+  let isAnalyzingAI = false;
+
+  function isVideoStreamLive(vid) {
+    if (!vid || !vid.srcObject) return false;
+    const tracks = vid.srcObject.getVideoTracks ? vid.srcObject.getVideoTracks() : [];
+    return tracks.length > 0 && tracks.some(t => t.readyState === 'live');
+  }
+
+  function stopAllCameras() {
+    if (barcodeScanInterval) {
+      clearInterval(barcodeScanInterval);
+      barcodeScanInterval = null;
+    }
+    if (activeStream) {
+      try { activeStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      activeStream = null;
+    }
+    ['aiVideo', 'barVideo'].forEach(id => {
+      const v = document.getElementById(id);
+      if (v) {
+        try { v.pause(); } catch (e) {}
+        v.srcObject = null;
+      }
+    });
+    const aiPh = document.getElementById('aiCamPlaceholder');
+    const barPh = document.getElementById('barCamPlaceholder');
+    if (aiPh) aiPh.style.display = 'flex';
+    if (barPh) barPh.style.display = 'flex';
+  }
+
   async function startCamera(videoId, placeholderId) {
     try {
-      if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+      stopAllCameras();
       activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       const vid = document.getElementById(videoId);
       vid.srcObject = activeStream;
-      document.getElementById(placeholderId).style.display = 'none';
+      try { await vid.play(); } catch (e) {}
+      const ph = document.getElementById(placeholderId);
+      if (ph) ph.style.display = 'none';
       return true;
     } catch (e) {
       showToast('Fotocamera non attiva: usa la galleria qui sotto');
@@ -2570,23 +2701,33 @@
 
   async function ensureAiCameraStarted() {
     const vid = document.getElementById('aiVideo');
-    if (!vid.srcObject) {
+    if (!isVideoStreamLive(vid)) {
       await startCamera('aiVideo', 'aiCamPlaceholder');
     }
   }
 
   async function captureAndAnalyzeAI() {
+    if (isAnalyzingAI) {
+      showToast('Analisi AI già in corso...');
+      return;
+    }
     const vid = document.getElementById('aiVideo');
-    if (!vid.srcObject) {
+    if (!isVideoStreamLive(vid)) {
       const ok = await startCamera('aiVideo', 'aiCamPlaceholder');
       if (!ok) return;
       await new Promise(r => setTimeout(r, 450));
+    }
+    if (!vid.videoWidth || !vid.videoHeight) {
+      await new Promise(r => setTimeout(r, 350));
     }
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
     canvas.getContext('2d').drawImage(vid, 0, 0, 512, 512);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    canvas.width = 0;
+    canvas.height = 0;
+
     document.getElementById('fCoverData').value = dataUrl;
     document.getElementById('formCoverPreview').src = dataUrl;
     await analyzeCoverWithGemini(dataUrl.split(',')[1]);
@@ -2604,6 +2745,8 @@
         canvas.height = 480;
         canvas.getContext('2d').drawImage(img, 0, 0, 480, 480);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        canvas.width = 0;
+        canvas.height = 0;
         document.getElementById('fCoverData').value = dataUrl;
         document.getElementById('formCoverPreview').src = dataUrl;
         await analyzeCoverWithGemini(dataUrl.split(',')[1]);
@@ -2611,6 +2754,17 @@
       img.src = e.target.result;
     };
     reader.readAsDataURL(file);
+    ev.target.value = '';
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function analyzeCoverWithGemini(base64Jpeg) {
@@ -2619,59 +2773,98 @@
       showToast('Foto acquisita! Inserisci chiave Gemini in Impostazioni per AI');
       return;
     }
-    showToast('DJ Lloyd analizza la copertina...');
-    const models = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
-    for (const model of models) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: 'Identifica questo disco in vinile dalla copertina. Rispondi SOLO con JSON valido: {"artist":"","title":"","year":"","genre":"","label":""}' },
-                { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
-              ]
-            }]
-          })
-        });
-        if (!res.ok) continue;
-        const json = await res.json();
-        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = rawText.replace(/```json|```/g, '').trim();
-        const info = JSON.parse(cleaned);
-        if (info.artist) document.getElementById('fArtist').value = info.artist;
-        if (info.title) document.getElementById('fTitle').value = info.title;
-        if (info.year) document.getElementById('fYear').value = info.year;
-        if (info.genre) document.getElementById('fGenre').value = info.genre;
-        if (info.label) document.getElementById('fLabel').value = info.label;
-
-        const foundCatalogCover = await fetchDiscogsCoverForAI(info.artist, info.title, info.label);
-        showToast(foundCatalogCover
-          ? 'Disco riconosciuto + copertina e prezzo medio Discogs!'
-          : 'Copertina riconosciuta da Gemini AI!');
-        return;
-      } catch (e) {}
+    if (isAnalyzingAI) return;
+    isAnalyzingAI = true;
+    const btn = document.getElementById('btnCaptureAI');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Analisi AI in corso...';
     }
-    showToast('Foto acquisita! Compila artista/titolo manualmente');
+    showToast('DJ Lloyd analizza la copertina...');
+
+    let hitRateLimit = false;
+    try {
+      const models = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+      for (const model of models) {
+        try {
+          const res = await fetchWithTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: 'Identifica questo disco in vinile dalla copertina. Rispondi SOLO con JSON valido: {"artist":"","title":"","year":"","genre":"","label":""}' },
+                    { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
+                  ]
+                }]
+              })
+            },
+            15000
+          );
+          if (res.status === 429) {
+            hitRateLimit = true;
+            continue;
+          }
+          if (!res.ok) continue;
+          const json = await res.json();
+          const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.replace(/```json|```/g, '').trim();
+          const info = JSON.parse(cleaned);
+          if (info.artist) document.getElementById('fArtist').value = info.artist;
+          if (info.title) document.getElementById('fTitle').value = info.title;
+          if (info.year) document.getElementById('fYear').value = info.year;
+          if (info.genre) document.getElementById('fGenre').value = info.genre;
+          if (info.label) document.getElementById('fLabel').value = info.label;
+
+          const foundCatalogCover = await fetchDiscogsCoverForAI(info.artist, info.title, info.label);
+          showToast(foundCatalogCover
+            ? 'Disco riconosciuto + copertina e prezzo medio Discogs!'
+            : 'Copertina riconosciuta da Gemini AI!');
+          return;
+        } catch (e) {}
+      }
+      showToast(hitRateLimit
+        ? 'Limite richieste Gemini raggiunto: attendi qualche secondo e riprova'
+        : 'Copertina non riconosciuta: riprova o usa Codice Barre');
+    } finally {
+      isAnalyzingAI = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Scatta & Analizza con AI';
+      }
+    }
   }
 
   async function startBarcodeScanner() {
-    await startCamera('barVideo', 'barCamPlaceholder');
+    const ok = await startCamera('barVideo', 'barCamPlaceholder');
+    if (!ok) return;
     if ('BarcodeDetector' in window) {
       const detector = new BarcodeDetector({ formats: ['ean_13', 'upc_a', 'ean_8'] });
       const vid = document.getElementById('barVideo');
-      const scanLoop = setInterval(async () => {
-        if (!vid.srcObject) { clearInterval(scanLoop); return; }
+      let busy = false;
+      barcodeScanInterval = setInterval(async () => {
+        if (busy || !isVideoStreamLive(vid)) {
+          if (!isVideoStreamLive(vid) && barcodeScanInterval) {
+            clearInterval(barcodeScanInterval);
+            barcodeScanInterval = null;
+          }
+          return;
+        }
+        busy = true;
         try {
           const codes = await detector.detect(vid);
           if (codes.length) {
-            clearInterval(scanLoop);
+            clearInterval(barcodeScanInterval);
+            barcodeScanInterval = null;
             document.getElementById('barcodeInput').value = codes[0].rawValue;
             searchDiscogsByBarcode();
           }
-        } catch (e) {}
-      }, 600);
+        } catch (e) {} finally {
+          busy = false;
+        }
+      }, 650);
     }
   }
 
@@ -2711,7 +2904,7 @@
       }
       window._lastAcResults = vinyls;
       resBox.innerHTML = vinyls.map((r, i) => `
-        <div class="ac-item" onclick="selectDiscogsAC('add', ${i})">
+        <div class="ac-item" onclick="selectDiscogsAC('add', ${i}, true)">
           <img class="ac-thumb" src="${r.cover_image || r.thumb || defaultCover()}" alt="">
           <div style="flex:1;min-width:0;">
             <div style="font-size:12px;font-weight:700;color:#fff;">${esc(r.title)}</div>
