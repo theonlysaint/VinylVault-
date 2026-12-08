@@ -1008,8 +1008,11 @@
   <!-- TAB 1: SCAFFALE -->
   <section id="tab-shelf" class="tab-view active">
     <h2>
-      <span>Scaffale Kallax</span>
-      <button class="btn btn-outline" style="padding:6px 11px;font-size:12px;" onclick="openGenreAnalysis()">Analizza Generi</button>
+      <span>Scaffale</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-outline" style="padding:6px 10px;font-size:12px;border-color:var(--amber);color:var(--amber-glow);" onclick="openDuplicatesCheck()">Check Doppioni</button>
+        <button class="btn btn-outline" style="padding:6px 10px;font-size:12px;" onclick="openGenreAnalysis()">Analizza Generi</button>
+      </div>
     </h2>
     <div id="kallaxGrid" class="kallax-grid"></div>
     <div class="card" id="cubeDetailCard">
@@ -1346,6 +1349,17 @@
       <button class="btn btn-outline" style="padding:5px 10px;" onclick="closeModal('genreModal')">Chiudi</button>
     </div>
     <div id="genreAnalysisBody"></div>
+  </div>
+</div>
+
+<!-- MODAL: CHECK DOPPIONI -->
+<div id="duplicatesModal" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <strong style="font-size:16px;color:var(--amber-glow);">Check Doppioni</strong>
+      <button class="btn btn-outline" style="padding:5px 10px;" onclick="closeModal('duplicatesModal')">Chiudi</button>
+    </div>
+    <div id="duplicatesBody"></div>
   </div>
 </div>
 
@@ -2505,12 +2519,40 @@
     if (mode === 'ai') ensureAiCameraStarted();
   }
 
+  function normalizeAlbumKey(artist, title) {
+    const clean = s => String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    return `${clean(artist)}||${clean(title)}`;
+  }
+
+  function findDuplicateVinyls(artist, title) {
+    const key = normalizeAlbumKey(artist, title);
+    return state.vinyls.filter(v => normalizeAlbumKey(v.artist, v.title) === key);
+  }
+
   function saveVinylToShelf() {
     const artist = document.getElementById('fArtist').value.trim();
     const title = document.getElementById('fTitle').value.trim();
     if (!artist || !title) {
       showToast('Inserisci Artista e Titolo');
       return;
+    }
+    const existing = findDuplicateVinyls(artist, title);
+    if (existing.length) {
+      const locs = existing.map(v => `Cubo ${v.cube} • S${v.sub}`).join(', ');
+      const ok = window.confirm(
+        `Attenzione: "${artist} - ${title}" è già presente in collezione (${existing.length} ${existing.length === 1 ? 'copia' : 'copie'}: ${locs}).
+
+Vuoi aggiungerlo comunque?`
+      );
+      if (!ok) {
+        showToast('Aggiunta annullata');
+        return;
+      }
     }
     state.vinyls.unshift({
       id: 'v_' + Date.now(),
@@ -2915,6 +2957,63 @@
     } catch (e) {
       resBox.innerHTML = '<div style="font-size:12px;color:var(--rose);">Errore ricerca Discogs.</div>';
     }
+  }
+
+  /* CHECK DOPPIONI */
+  function openDuplicatesCheck() {
+    const body = document.getElementById('duplicatesBody');
+    const groups = new Map();
+    state.vinyls.forEach(v => {
+      const key = normalizeAlbumKey(v.artist, v.title);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(v);
+    });
+
+    const duplicates = Array.from(groups.values()).filter(list => list.length > 1);
+    if (!duplicates.length) {
+      body.innerHTML = `
+        <div class="card" style="text-align:center;background:var(--bg-input);border-color:var(--emerald);">
+          <div style="font-size:14px;font-weight:800;color:#6ee7b7;margin-bottom:4px;">Nessun doppione trovato!</div>
+          <div style="font-size:12px;color:var(--text-muted);">Tutti i ${state.vinyls.length} vinili in collezione risultano unici.</div>
+        </div>
+      `;
+      document.getElementById('duplicatesModal').classList.add('open');
+      return;
+    }
+
+    const totalExtra = duplicates.reduce((sum, list) => sum + (list.length - 1), 0);
+    body.innerHTML = `
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">
+        Trovati <strong style="color:var(--amber-glow);">${duplicates.length}</strong> album duplicati (${totalExtra} ${totalExtra === 1 ? 'copia extra' : 'copie extra'}):
+      </div>
+      ${duplicates.map(group => `
+        <div class="card" style="background:var(--bg-input);border-color:var(--amber);margin-bottom:10px;padding:11px;">
+          <div style="font-size:13px;font-weight:800;color:#fff;margin-bottom:2px;">${esc(group[0].title)}</div>
+          <div style="font-size:12px;font-weight:700;color:var(--blue-neon);margin-bottom:8px;">${esc(group[0].artist)} • ${group.length} copie</div>
+          ${group.map((v, i) => `
+            <div style="display:flex;align-items:center;gap:10px;padding:7px 0;${i > 0 ? 'border-top:1px solid rgba(139,92,246,0.22);' : ''}">
+              <img class="ac-thumb" src="${v.cover || defaultCover()}" alt="">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:11px;font-weight:700;color:var(--amber-glow);">Cubo ${esc(v.cube)} • S${v.sub}</div>
+                <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(v.year || 'N/D')} ${v.label ? '• ' + esc(v.label) : ''} ${v.price ? '• € ' + Number(v.price).toFixed(2) : ''}</div>
+              </div>
+              <button class="btn btn-outline" style="font-size:11px;padding:5px 8px;" onclick="closeModal('duplicatesModal');openVinylDetail('${v.id}')">Apri</button>
+              <button class="btn btn-danger" style="font-size:11px;padding:5px 8px;" onclick="deleteDuplicateVinyl('${v.id}')">Elimina</button>
+            </div>
+          `).join('')}
+        </div>
+      `).join('')}
+    `;
+    document.getElementById('duplicatesModal').classList.add('open');
+  }
+
+  function deleteDuplicateVinyl(id) {
+    state.vinyls = state.vinyls.filter(v => v.id !== id);
+    persistState();
+    renderCollection();
+    renderShelf();
+    openDuplicatesCheck();
+    showToast('Copia rimossa dallo scaffale');
   }
 
   /* ANALISI GENERI */
