@@ -788,6 +788,13 @@
     margin-bottom: 10px;
     cursor: pointer;
   }
+  #add-mode-ai .cam-box {
+    width: min(100%, 290px);
+    max-height: none;
+    aspect-ratio: 1 / 1;
+    margin: 0 auto 12px auto;
+    border-radius: 22px;
+  }
   .cam-box video {
     position: absolute;
     inset: 0;
@@ -2860,6 +2867,13 @@ Vuoi aggiungerlo comunque?`
           if (info.genre) document.getElementById('fGenre').value = info.genre;
           if (info.label) document.getElementById('fLabel').value = info.label;
 
+          if (info.artist || info.title) {
+            const formCard = document.getElementById('addFormCard');
+            if (formCard) {
+              formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+
           const foundCatalogCover = await fetchDiscogsCoverForAI(info.artist, info.title, info.label);
           showToast(foundCatalogCover
             ? 'Disco riconosciuto + copertina e prezzo medio Discogs!'
@@ -2924,7 +2938,7 @@ Vuoi aggiungerlo comunque?`
         return;
       }
       window._lastAcResults = vinyls;
-      await selectDiscogsAC('add', 0);
+      await selectDiscogsAC('add', 0, true);
     } catch (e) {
       showToast('Errore connessione Discogs');
     }
