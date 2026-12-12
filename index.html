@@ -292,6 +292,13 @@
     font-size: 12px;
     padding: 8px 10px;
   }
+  .btn-ytmusic {
+    background: #2b0a12;
+    border: 1px solid #ff2d55;
+    color: #ff4d6d;
+    font-size: 12px;
+    padding: 9px 12px;
+  }
   .btn-emerald {
     background: #064e3b;
     border: 1px solid var(--emerald);
@@ -898,6 +905,131 @@
     cursor: pointer;
   }
 
+  /* DJ LLOYD ASCOLTA & KARAOKE */
+  .listen-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 10px 10px 10px;
+    text-align: center;
+  }
+  .listen-btn-wrap {
+    position: relative;
+    width: 118px;
+    height: 118px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .listen-pulse-ring {
+    position: absolute;
+    inset: -8px;
+    border-radius: 999px;
+    border: 2px solid var(--amber);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .listen-btn-wrap.recording .listen-pulse-ring {
+    animation: listenPulse 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  @keyframes listenPulse {
+    0% { transform: scale(0.92); opacity: 0.85; }
+    100% { transform: scale(1.38); opacity: 0; }
+  }
+  .listen-mic-btn {
+    width: 104px;
+    height: 104px;
+    border-radius: 999px;
+    border: 2px solid var(--amber-glow);
+    background: radial-gradient(circle at 35% 30%, #a855f7 0%, #4c1d95 65%, #1e104d 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(139, 92, 246, 0.45), 0 0 18px rgba(245, 158, 11, 0.25);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .listen-mic-btn:active { transform: scale(0.96); }
+  .listen-btn-wrap.recording .listen-mic-btn {
+    background: radial-gradient(circle at 35% 30%, #fbbf24 0%, #d97706 70%, #78350f 100%);
+    color: #090518;
+    border-color: #fff;
+  }
+  .karaoke-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .karaoke-box {
+    background: #090518;
+    border: 1px solid var(--border-subtle);
+    border-radius: 13px;
+    padding: 14px 12px;
+    max-height: 260px;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+  .karaoke-line {
+    padding: 6px 8px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    transition: background 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+    opacity: 0.52;
+    cursor: pointer;
+  }
+  .karaoke-line.active {
+    background: rgba(245, 158, 11, 0.16);
+    border-left: 3px solid var(--amber-glow);
+    opacity: 1;
+    transform: scale(1.01);
+  }
+  .karaoke-orig {
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.35;
+  }
+  .karaoke-line.active .karaoke-orig {
+    color: var(--amber-glow);
+  }
+  .karaoke-trans {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--blue-neon);
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+  .tracklist-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-bottom: 1px solid rgba(139, 92, 246, 0.18);
+    font-size: 12px;
+  }
+  .tracklist-row:last-child { border-bottom: none; }
+  .tracklist-row.is-match {
+    background: rgba(245, 158, 11, 0.14);
+    border-radius: 8px;
+    border-bottom-color: transparent;
+  }
+  .track-pos {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--amber-glow);
+    min-width: 24px;
+  }
+
   /* BOTTOM NAV */
   nav.bottom-nav {
     position: fixed;
@@ -1182,32 +1314,72 @@
 
   <!-- TAB 4: DJ LLOYD -->
   <section id="tab-lloyd" class="tab-view">
-    <h2>DJ Lloyd Consiglia</h2>
-    <div class="card">
-      <div class="row-2">
-        <div>
-          <label class="label">Mood del momento</label>
-          <select id="lloydMood" onchange="pickNextLloyd()">
-            <option value="any">Qualsiasi Mood</option>
-            <option value="rock">Energia / Rock</option>
-            <option value="jazz">Notturno / Jazz & Soul</option>
-            <option value="chill">Relax / Acustico</option>
-            <option value="groove">Groove / Funk & Pop</option>
-          </select>
-        </div>
-        <div>
-          <label class="label">Stagione / Meteo</label>
-          <select id="lloydWeather" onchange="pickNextLloyd()">
-            <option value="any">Qualsiasi Clima</option>
-            <option value="rain">Pioggia / Sera d'Autunno</option>
-            <option value="sun">Sole / Pomeriggio</option>
-            <option value="winter">Freddo / Camino</option>
-          </select>
-        </div>
-      </div>
+    <h2>DJ Lloyd</h2>
+
+    <div class="mode-switch">
+      <button id="btnLloydSuggest" class="mode-btn active" onclick="setLloydMode('suggest')">Consiglia Disco</button>
+      <button id="btnLloydListen" class="mode-btn" onclick="setLloydMode('listen')">Ascolta & Karaoke</button>
     </div>
 
-    <div id="lloydDeckContainer"></div>
+    <!-- MODALITÀ CONSIGLIA DISCO -->
+    <div id="lloyd-mode-suggest">
+      <div class="card">
+        <div class="row-2">
+          <div>
+            <label class="label">Mood del momento</label>
+            <select id="lloydMood" onchange="pickNextLloyd()">
+              <option value="any">Qualsiasi Mood</option>
+              <option value="rock">Energia / Rock</option>
+              <option value="jazz">Notturno / Jazz & Soul</option>
+              <option value="chill">Relax / Acustico</option>
+              <option value="groove">Groove / Funk & Pop</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Stagione / Meteo</label>
+            <select id="lloydWeather" onchange="pickNextLloyd()">
+              <option value="any">Qualsiasi Clima</option>
+              <option value="rain">Pioggia / Sera d'Autunno</option>
+              <option value="sun">Sole / Pomeriggio</option>
+              <option value="winter">Freddo / Camino</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div id="lloydDeckContainer"></div>
+    </div>
+
+    <!-- MODALITÀ ASCOLTA & KARAOKE -->
+    <div id="lloyd-mode-listen" style="display:none;">
+      <div class="card">
+        <div class="listen-stage">
+          <div class="listen-btn-wrap" id="listenBtnWrap">
+            <div class="listen-pulse-ring"></div>
+            <button type="button" class="listen-mic-btn" id="btnListenSong" onclick="toggleSongListening()">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+              <span id="listenBtnLabel">Ascolta</span>
+            </button>
+          </div>
+          <div id="listenStatusText" style="font-size:12px;font-weight:700;color:var(--amber-glow);">Tocca per riconoscere il brano che stai ascoltando</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">Testo karaoke sincronizzato, traduzione in italiano e ricerca album su Discogs</div>
+        </div>
+
+        <div style="border-top:1px solid var(--border-subtle);padding-top:10px;margin-top:6px;">
+          <label class="label">Oppure cerca brano manualmente</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="manualSongInput" placeholder="Es. Pink Floyd Time" style="margin-bottom:0;" onkeydown="if(event.key==='Enter')searchManualSong()">
+            <button type="button" class="btn btn-amber" style="width:auto;" onclick="searchManualSong()">Cerca</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="listenResultArea"></div>
+    </div>
   </section>
 </main>
 
@@ -1496,6 +1668,7 @@
     if (!TAB_ORDER.includes(tabName)) return;
     if (tabName !== 'shelf') stopShelfAnim();
     if (tabName !== 'add') stopAllCameras();
+    if (tabName !== 'lloyd') stopListeningAndKaraoke();
     state.activeTab = tabName;
     document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
@@ -1528,6 +1701,7 @@
       }
       if (
         e.target.closest('#lloydDeckContainer') ||
+        e.target.closest('.karaoke-box') ||
         e.target.closest('#cubeCrateStage') ||
         e.target.closest('#cube3dStage') ||
         e.target.closest('input, select, textarea, .ac-list')
@@ -2027,6 +2201,11 @@
     }
     const q = encodeURIComponent(`${artist || ''} ${title || ''}`.trim());
     return `https://www.discogs.com/sell/list?q=${q}&format=Vinyl`;
+  }
+
+  function buildYouTubeMusicUrl(artist, album) {
+    const q = encodeURIComponent(`${artist || ''} ${album || ''}`.trim());
+    return `https://music.youtube.com/search?q=${q}`;
   }
 
   function renderCollection() {
@@ -3205,6 +3384,640 @@ Vuoi aggiungerlo comunque?`
   function jumpToCube(code) {
     state.selectedCube = code;
     switchTab('shelf');
+  }
+
+  /* DJ LLOYD: ASCOLTA BRANO, KARAOKE, TRADUZIONE, ALBUM & TRACKLIST DISCOGS */
+  let lloydMode = 'suggest';
+  let listenRecorder = null;
+  let listenStream = null;
+  let listenCountdownTimer = null;
+  let isListeningAudio = false;
+
+  let karaokeState = {
+    lines: [],
+    translatedLines: [],
+    showTranslation: false,
+    playing: false,
+    elapsedSec: 0,
+    timer: null,
+    activeIndex: -1,
+    currentSong: null,
+    discogsAlbum: null
+  };
+
+  function setLloydMode(mode) {
+    lloydMode = mode;
+    document.getElementById('btnLloydSuggest').classList.toggle('active', mode === 'suggest');
+    document.getElementById('btnLloydListen').classList.toggle('active', mode === 'listen');
+    document.getElementById('lloyd-mode-suggest').style.display = mode === 'suggest' ? 'block' : 'none';
+    document.getElementById('lloyd-mode-listen').style.display = mode === 'listen' ? 'block' : 'none';
+    if (mode !== 'listen') {
+      stopListeningAndKaraoke();
+    } else if (!karaokeState.currentSong) {
+      document.getElementById('listenStatusText').textContent = 'Tocca per riconoscere il brano che stai ascoltando';
+    }
+  }
+
+  function stopListeningAndKaraoke() {
+    if (listenCountdownTimer) {
+      clearInterval(listenCountdownTimer);
+      listenCountdownTimer = null;
+    }
+    if (listenRecorder && listenRecorder.state !== 'inactive') {
+      try { listenRecorder.stop(); } catch (e) {}
+    }
+    listenRecorder = null;
+    if (listenStream) {
+      try { listenStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      listenStream = null;
+    }
+    isListeningAudio = false;
+    const wrap = document.getElementById('listenBtnWrap');
+    const lbl = document.getElementById('listenBtnLabel');
+    if (wrap) wrap.classList.remove('recording');
+    if (lbl) lbl.textContent = 'Ascolta';
+    stopKaraokePlayback();
+  }
+
+  async function toggleSongListening() {
+    if (isListeningAudio) {
+      stopListeningAndKaraoke();
+      document.getElementById('listenStatusText').textContent = 'Ascolto interrotto. Tocca per riprovare.';
+      return;
+    }
+
+    const key = (state.settings.geminiKey || '').trim();
+    if (!key) {
+      showToast('Inserisci la chiave Gemini in Impostazioni per il riconoscimento audio');
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Microfono non supportato su questo browser: usa la ricerca manuale');
+      return;
+    }
+
+    try {
+      stopKaraokePlayback();
+      listenStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
+
+      const chunks = [];
+      listenRecorder = new MediaRecorder(listenStream, mimeType ? { mimeType } : undefined);
+      listenRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      listenRecorder.onstop = async () => {
+        if (listenStream) {
+          try { listenStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+          listenStream = null;
+        }
+        const wrap = document.getElementById('listenBtnWrap');
+        const lbl = document.getElementById('listenBtnLabel');
+        if (wrap) wrap.classList.remove('recording');
+        if (lbl) lbl.textContent = 'Ascolta';
+        isListeningAudio = false;
+
+        if (!chunks.length) return;
+        const blob = new Blob(chunks, { type: listenRecorder?.mimeType || 'audio/webm' });
+        await identifySongFromAudioBlob(blob);
+      };
+
+      isListeningAudio = true;
+      document.getElementById('listenBtnWrap').classList.add('recording');
+      document.getElementById('listenBtnLabel').textContent = 'Stop';
+      let secLeft = 7;
+      document.getElementById('listenStatusText').textContent = `Ascolto in corso... (${secLeft}s)`;
+
+      listenRecorder.start();
+      listenCountdownTimer = setInterval(() => {
+        secLeft--;
+        if (secLeft > 0) {
+          document.getElementById('listenStatusText').textContent = `Ascolto in corso... (${secLeft}s)`;
+        } else {
+          clearInterval(listenCountdownTimer);
+          listenCountdownTimer = null;
+          if (listenRecorder && listenRecorder.state === 'recording') {
+            listenRecorder.stop();
+          }
+        }
+      }, 1000);
+    } catch (e) {
+      showToast('Permesso microfono negato o non disponibile');
+      stopListeningAndKaraoke();
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || '');
+        resolve(res.includes(',') ? res.split(',')[1] : res);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function identifySongFromAudioBlob(blob) {
+    const statusEl = document.getElementById('listenStatusText');
+    statusEl.textContent = 'DJ Lloyd sta identificando il brano...';
+    const key = (state.settings.geminiKey || '').trim();
+    const base64Audio = await blobToBase64(blob);
+    const cleanMime = (blob.type || 'audio/webm').split(';')[0];
+
+    const models = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+    for (const model of models) {
+      try {
+        const res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  {
+                    text: 'Ascolta questo breve estratto audio e identifica la canzone. Rispondi SOLO con JSON valido: {"artist":"","title":"","album":"","year":"","language":"it|en|es|fr|de|other","confidence":"high|medium|low"}. Se non riconosci alcun brano lascia artist e title vuoti.'
+                  },
+                  { inline_data: { mime_type: cleanMime, data: base64Audio } }
+                ]
+              }]
+            })
+          },
+          18000
+        );
+        if (!res.ok) continue;
+        const json = await res.json();
+        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = rawText.replace(/```json|```/g, '').trim();
+        const info = JSON.parse(cleaned);
+        if (info.artist || info.title) {
+          statusEl.textContent = `Riconosciuto: ${info.artist} - ${info.title}`;
+          await loadRecognizedSongExperience(info);
+          return;
+        }
+      } catch (e) {}
+    }
+
+    statusEl.textContent = 'Brano non riconosciuto: avvicinati alla fonte sonora o cercalo manualmente qui sotto.';
+    showToast('Brano non riconosciuto');
+  }
+
+  async function searchManualSong() {
+    const q = (document.getElementById('manualSongInput').value || '').trim();
+    if (!q) return;
+    const statusEl = document.getElementById('listenStatusText');
+    statusEl.textContent = 'Ricerca brano e testo karaoke...';
+
+    try {
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list) && list.length) {
+          const best = list.find(x => x.syncedLyrics) || list[0];
+          statusEl.textContent = `Trovato: ${best.artistName} - ${best.trackName}`;
+          await loadRecognizedSongExperience({
+            artist: best.artistName || '',
+            title: best.trackName || '',
+            album: best.albumName || '',
+            year: '',
+            language: 'other',
+            prefetchedLrc: best
+          });
+          return;
+        }
+      }
+    } catch (e) {}
+
+    // Fallback: splitta artista - titolo se presente
+    const parts = q.split(' - ');
+    const info = parts.length > 1
+      ? { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim(), album: '', year: '', language: 'other' }
+      : { artist: '', title: q, album: '', year: '', language: 'other' };
+    statusEl.textContent = `Ricerca su Discogs: ${q}`;
+    await loadRecognizedSongExperience(info);
+  }
+
+  function parseLrcLyrics(lrcText, plainText) {
+    if (lrcText && typeof lrcText === 'string') {
+      const out = [];
+      lrcText.split(/\r?\n/).forEach(line => {
+        const m = line.match(/^\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\]\s*(.*)$/);
+        if (m) {
+          const sec = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+          const txt = (m[3] || '').trim();
+          if (txt) out.push({ time: sec, text: txt, synced: true });
+        }
+      });
+      if (out.length) return out;
+    }
+    if (plainText && typeof plainText === 'string') {
+      return plainText
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map((txt, idx) => ({ time: idx * 3.5, text: txt, synced: false }));
+    }
+    return [];
+  }
+
+  async function fetchLyricsFromLrclib(artist, title) {
+    try {
+      const url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(artist || '')}&track_name=${encodeURIComponent(title || '')}`;
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch (e) {}
+    try {
+      const q = `${artist || ''} ${title || ''}`.trim();
+      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list) && list.length) {
+          return list.find(x => x.syncedLyrics) || list[0];
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function fetchDiscogsAlbumAndTracklist(artist, title, albumHint) {
+    const tokenParam = state.settings.discogsToken
+      ? `&token=${encodeURIComponent(state.settings.discogsToken)}`
+      : '';
+    const tokenOnly = state.settings.discogsToken
+      ? `?token=${encodeURIComponent(state.settings.discogsToken)}`
+      : '';
+
+    const queries = [];
+    if (artist && albumHint) queries.push(`${artist} ${albumHint}`);
+    if (artist && title) queries.push(`${artist} ${title}`);
+    if (!queries.length && title) queries.push(title);
+
+    for (const q of queries) {
+      try {
+        const url = `https://api.discogs.com/database/search?q=${encodeURIComponent(q)}&type=release&format=Vinyl&per_page=8${tokenParam}`;
+        const res = await fetch(url, { headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' } });
+        if (!res.ok) continue;
+        const data = await res.json();
+        const vinyls = (data.results || []).filter(isVinylOnly);
+        if (!vinyls.length) continue;
+
+        const best = vinyls[0];
+        const parts = (best.title || '').split(' - ');
+        const parsedArtist = parts.length > 1 ? parts[0].trim() : (artist || '');
+        const parsedAlbum = parts.length > 1 ? parts.slice(1).join(' - ').trim() : (albumHint || best.title || '');
+
+        let tracklist = [];
+        let year = best.year || '';
+        let genre = Array.isArray(best.genre) ? best.genre.join(' / ') : '';
+        let label = `${(best.label || [])[0] || ''} ${best.catno || ''}`.trim();
+        const cover = (best.cover_image && !best.cover_image.includes('spacer.gif')) ? best.cover_image : (best.thumb || '');
+
+        try {
+          const relRes = await fetch(`https://api.discogs.com/releases/${encodeURIComponent(best.id)}${tokenOnly}`);
+          if (relRes.ok) {
+            const rel = await relRes.json();
+            if (Array.isArray(rel.tracklist)) tracklist = rel.tracklist;
+            if (rel.year) year = rel.year;
+          }
+        } catch (e) {}
+
+        const medianPrice = await fetchDiscogsMedianPrice(best.id);
+        return {
+          releaseId: best.id,
+          artist: parsedArtist,
+          album: parsedAlbum,
+          year,
+          genre,
+          label,
+          cover,
+          price: medianPrice,
+          tracklist
+        };
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function findAlbumInCollection(artist, albumName) {
+    if (!artist && !albumName) return null;
+    const exact = findDuplicateVinyls(artist, albumName);
+    if (exact.length) return exact[0];
+    const clean = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const aNorm = clean(artist);
+    const albNorm = clean(albumName);
+    if (!albNorm) return null;
+    return state.vinyls.find(v => {
+      const va = clean(v.artist);
+      const vt = clean(v.title);
+      return (vt.includes(albNorm) || albNorm.includes(vt)) && (!aNorm || va.includes(aNorm) || aNorm.includes(va));
+    }) || null;
+  }
+
+  async function loadRecognizedSongExperience(info) {
+    stopKaraokePlayback();
+    const area = document.getElementById('listenResultArea');
+    area.innerHTML = '<div class="card" style="text-align:center;font-size:12px;color:var(--text-muted);">Carico testo karaoke, album e tracklist da Discogs...</div>';
+
+    const lrcPromise = info.prefetchedLrc
+      ? Promise.resolve(info.prefetchedLrc)
+      : fetchLyricsFromLrclib(info.artist, info.title);
+
+    const lrcData = await lrcPromise;
+    const resolvedArtist = info.artist || lrcData?.artistName || '';
+    const resolvedTitle = info.title || lrcData?.trackName || '';
+    const resolvedAlbum = info.album || lrcData?.albumName || '';
+
+    const discogsAlbum = await fetchDiscogsAlbumAndTracklist(resolvedArtist, resolvedTitle, resolvedAlbum);
+
+    const finalAlbumName = discogsAlbum?.album || resolvedAlbum || resolvedTitle;
+    const finalArtist = discogsAlbum?.artist || resolvedArtist;
+    const lines = parseLrcLyrics(lrcData?.syncedLyrics, lrcData?.plainLyrics);
+
+    karaokeState = {
+      lines,
+      translatedLines: [],
+      showTranslation: false,
+      playing: false,
+      elapsedSec: 0,
+      timer: null,
+      activeIndex: -1,
+      currentSong: {
+        artist: finalArtist,
+        title: resolvedTitle,
+        album: finalAlbumName,
+        year: discogsAlbum?.year || info.year || '',
+        language: info.language || 'other'
+      },
+      discogsAlbum
+    };
+
+    renderListenResultCard();
+
+    if (lines.length && lrcData?.syncedLyrics) {
+      startKaraokePlayback();
+    }
+
+    // Se lingua straniera e chiave Gemini presente, avvia traduzione automatica
+    if (lines.length && info.language !== 'it' && (state.settings.geminiKey || '').trim()) {
+      translateKaraokeLyrics(true);
+    }
+  }
+
+  function renderListenResultCard() {
+    const area = document.getElementById('listenResultArea');
+    const song = karaokeState.currentSong;
+    const alb = karaokeState.discogsAlbum;
+    if (!song) {
+      area.innerHTML = '';
+      return;
+    }
+
+    const inCollection = findAlbumInCollection(song.artist, song.album);
+    const cover = alb?.cover || inCollection?.cover || defaultCover();
+
+    let collectionBlock = '';
+    if (inCollection) {
+      const subLabel = state.subNames[(inCollection.sub || 1) - 1] || '';
+      collectionBlock = `
+        <div class="loc-box" style="background:rgba(16,185,129,0.16);border-color:var(--emerald);color:#6ee7b7;margin:10px 0 0 0;" onclick="jumpToCube('${inCollection.cube}')">
+          Già in collezione! Cubo ${esc(inCollection.cube)} • S${inCollection.sub} (${esc(subLabel)}) — Tocca per aprire
+        </div>
+      `;
+    } else {
+      collectionBlock = `
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" class="btn btn-amber" style="flex:1;padding:9px 10px;font-size:12px;" onclick="addRecognizedAlbumToWishlist()">+ Aggiungi Album in Wishlist</button>
+          <a class="btn btn-discogs" href="${buildDiscogsUrl(song.artist, song.album, alb?.releaseId)}" target="_blank" rel="noopener noreferrer">Discogs ↗</a>
+        </div>
+      `;
+    }
+
+    const hasSynced = karaokeState.lines.some(l => l.synced);
+    const lyricsHtml = karaokeState.lines.length
+      ? `
+        <div class="karaoke-controls">
+          <div style="display:flex;gap:5px;align-items:center;">
+            <button type="button" class="btn btn-outline" id="btnKaraokePlay" style="padding:6px 10px;font-size:11px;" onclick="toggleKaraokePlayback()">${karaokeState.playing ? 'Pausa' : 'Play Karaoke'}</button>
+            ${hasSynced ? `
+              <button type="button" class="btn btn-outline" style="padding:6px 8px;font-size:11px;" onclick="shiftKaraokeTime(-2)">-2s</button>
+              <button type="button" class="btn btn-outline" style="padding:6px 8px;font-size:11px;" onclick="shiftKaraokeTime(2)">+2s</button>
+            ` : ''}
+          </div>
+          <button type="button" class="btn btn-outline" id="btnTranslateLyrics" style="padding:6px 10px;font-size:11px;border-color:var(--blue-neon);color:var(--blue-neon);" onclick="toggleLyricsTranslation()">
+            ${karaokeState.showTranslation ? 'Nascondi Italiano' : 'Traduci in Italiano'}
+          </button>
+        </div>
+        <div class="karaoke-box" id="karaokeBox">
+          ${karaokeState.lines.map((l, i) => `
+            <div class="karaoke-line ${i === karaokeState.activeIndex ? 'active' : ''}" data-kidx="${i}" onclick="jumpKaraokeToLine(${i})">
+              <div class="karaoke-orig">${esc(l.text)}</div>
+              ${karaokeState.showTranslation && karaokeState.translatedLines[i] ? `<div class="karaoke-trans">${esc(karaokeState.translatedLines[i])}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `
+      : `<div style="font-size:12px;color:var(--text-muted);padding:6px 0;">Testo sincronizzato non disponibile per questo brano.</div>`;
+
+    const cleanMatch = String(song.title || '').toLowerCase();
+    const tracklistHtml = (alb && Array.isArray(alb.tracklist) && alb.tracklist.length)
+      ? alb.tracklist.map(t => {
+          const isMatch = cleanMatch && String(t.title || '').toLowerCase().includes(cleanMatch);
+          return `
+            <div class="tracklist-row ${isMatch ? 'is-match' : ''}">
+              <span class="track-pos">${esc(t.position || '•')}</span>
+              <span style="flex:1;color:${isMatch ? 'var(--amber-glow)' : '#e2e8f0'};font-weight:${isMatch ? '800' : '600'};">${esc(t.title)}</span>
+              <span style="font-size:11px;color:var(--text-muted);">${esc(t.duration || '')}</span>
+            </div>
+          `;
+        }).join('')
+      : `<div style="font-size:12px;color:var(--text-muted);">Tracklist non disponibile su Discogs per questa stampa.</div>`;
+
+    area.innerHTML = `
+      <div class="card" style="border-color:var(--amber);">
+        <div style="display:flex;gap:12px;align-items:center;">
+          <img class="vinyl-cover" style="width:78px;height:78px;" src="${cover}" alt="">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:16px;font-weight:900;color:#fff;line-height:1.2;">${esc(song.title)}</div>
+            <div style="font-size:13px;font-weight:700;color:var(--blue-neon);margin-top:2px;">${esc(song.artist)}</div>
+            <div class="badge-row" style="margin-top:5px;">
+              <span class="badge badge-amber">Album: ${esc(song.album)}</span>
+              ${song.year ? `<span class="badge">${esc(song.year)}</span>` : ''}
+              ${alb?.price ? `<span class="badge badge-emerald">~€ ${Number(alb.price).toFixed(2)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+        ${collectionBlock}
+        <div style="margin-top:8px;">
+          <a class="btn btn-ytmusic" style="width:100%;" href="${buildYouTubeMusicUrl(song.artist, song.album)}" target="_blank" rel="noopener noreferrer">▶ Ascolta Album su YouTube Music ↗</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label" style="margin-bottom:8px;">Testo Karaoke ${hasSynced ? '• Sincronizzato' : ''}</div>
+        ${lyricsHtml}
+      </div>
+
+      <div class="card">
+        <div class="label" style="margin-bottom:8px;">Tracce dell'Album (${alb?.tracklist?.length || 0})</div>
+        <div style="max-height:240px;overflow-y:auto;">${tracklistHtml}</div>
+      </div>
+    `;
+  }
+
+  function startKaraokePlayback() {
+    if (!karaokeState.lines.length) return;
+    stopKaraokePlayback();
+    karaokeState.playing = true;
+    const btn = document.getElementById('btnKaraokePlay');
+    if (btn) btn.textContent = 'Pausa';
+
+    karaokeState.timer = setInterval(() => {
+      karaokeState.elapsedSec += 0.25;
+      updateActiveKaraokeLine();
+    }, 250);
+  }
+
+  function stopKaraokePlayback() {
+    if (karaokeState.timer) {
+      clearInterval(karaokeState.timer);
+      karaokeState.timer = null;
+    }
+    karaokeState.playing = false;
+    const btn = document.getElementById('btnKaraokePlay');
+    if (btn) btn.textContent = 'Play Karaoke';
+  }
+
+  function toggleKaraokePlayback() {
+    if (karaokeState.playing) stopKaraokePlayback();
+    else startKaraokePlayback();
+  }
+
+  function shiftKaraokeTime(deltaSec) {
+    karaokeState.elapsedSec = Math.max(0, karaokeState.elapsedSec + deltaSec);
+    updateActiveKaraokeLine();
+  }
+
+  function jumpKaraokeToLine(idx) {
+    const line = karaokeState.lines[idx];
+    if (!line) return;
+    karaokeState.elapsedSec = line.time;
+    updateActiveKaraokeLine();
+  }
+
+  function updateActiveKaraokeLine() {
+    const lines = karaokeState.lines;
+    if (!lines.length) return;
+    let idx = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].time <= karaokeState.elapsedSec) idx = i;
+      else break;
+    }
+    if (idx === karaokeState.activeIndex) return;
+    karaokeState.activeIndex = idx;
+
+    const box = document.getElementById('karaokeBox');
+    if (!box) return;
+    box.querySelectorAll('.karaoke-line').forEach((el, i) => {
+      el.classList.toggle('active', i === idx);
+    });
+    const activeEl = box.querySelector(`.karaoke-line[data-kidx="${idx}"]`);
+    if (activeEl) {
+      activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  async function toggleLyricsTranslation() {
+    if (karaokeState.showTranslation) {
+      karaokeState.showTranslation = false;
+      renderListenResultCard();
+      return;
+    }
+    if (karaokeState.translatedLines.length === karaokeState.lines.length) {
+      karaokeState.showTranslation = true;
+      renderListenResultCard();
+      return;
+    }
+    await translateKaraokeLyrics(false);
+  }
+
+  async function translateKaraokeLyrics(silent) {
+    const key = (state.settings.geminiKey || '').trim();
+    if (!key) {
+      if (!silent) showToast('Inserisci la chiave Gemini in Impostazioni per tradurre');
+      return;
+    }
+    if (!karaokeState.lines.length) return;
+
+    const btn = document.getElementById('btnTranslateLyrics');
+    if (btn) btn.textContent = 'Traduzione...';
+
+    const origTexts = karaokeState.lines.map(l => l.text);
+    const models = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+    for (const model of models) {
+      try {
+        const res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [{
+                  text: 'Traduci in italiano naturale questo testo di canzone mantenendo ESATTAMENTE lo stesso numero di righe. Rispondi SOLO con un array JSON di stringhe (stessa lunghezza). Se il testo è già in italiano restituisci le stesse righe.\n' + JSON.stringify(origTexts)
+                }]
+              }]
+            })
+          },
+          20000
+        );
+        if (!res.ok) continue;
+        const json = await res.json();
+        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = rawText.replace(/```json|```/g, '').trim();
+        const arr = JSON.parse(cleaned);
+        if (Array.isArray(arr) && arr.length) {
+          karaokeState.translatedLines = arr;
+          karaokeState.showTranslation = true;
+          renderListenResultCard();
+          if (!silent) showToast('Traduzione in italiano pronta!');
+          return;
+        }
+      } catch (e) {}
+    }
+    if (btn) btn.textContent = 'Traduci in Italiano';
+    if (!silent) showToast('Traduzione non riuscita, riprova');
+  }
+
+  function addRecognizedAlbumToWishlist() {
+    const song = karaokeState.currentSong;
+    const alb = karaokeState.discogsAlbum;
+    if (!song) return;
+
+    const alreadyWish = state.wishlist.some(w =>
+      normalizeAlbumKey(w.artist, w.title) === normalizeAlbumKey(song.artist, song.album)
+    );
+    if (alreadyWish) {
+      showToast('Questo album è già nella tua Wishlist!');
+      return;
+    }
+
+    state.wishlist.unshift({
+      id: 'w_' + Date.now(),
+      artist: song.artist,
+      title: song.album,
+      targetPrice: alb?.price || '',
+      amazonPrice: '',
+      priority: 'alta',
+      genreYear: `${alb?.genre || ''} ${song.year || ''}`.trim(),
+      notes: `Scoperto da brano: "${song.title}"`,
+      cover: alb?.cover || '',
+      releaseId: alb?.releaseId || ''
+    });
+    persistState();
+    showToast('Album aggiunto alla Wishlist Mercatini!');
   }
 
   /* IMPOSTAZIONI & DOWNLOAD HTML PURO */
