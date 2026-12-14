@@ -1486,6 +1486,9 @@
     <label class="label">Token Personale Discogs</label>
     <input type="text" id="setDiscogsToken" placeholder="XSiVCBoirlkKyeakEqUsPeyLbgcSvAoiEklLZAZQ">
 
+    <label class="label">Token AudD.io (Audio Fingerprinting Shazam-style)</label>
+    <input type="text" id="setAuddToken" placeholder="Opzionale: token gratuito da dashboard.audd.io per impronta audio precisa">
+
     <div class="row-2">
       <div>
         <label class="label">Righe Scaffale</label>
@@ -1562,6 +1565,7 @@
     settings: {
       geminiKey: DEFAULT_GEMINI_KEY,
       discogsToken: DEFAULT_DISCOGS_TOKEN,
+      auddToken: '',
       rows: 2,
       cols: 4,
       cubeCapacity: 60
@@ -1608,6 +1612,7 @@
           const mergedSettings = Object.assign({
             geminiKey: DEFAULT_GEMINI_KEY,
             discogsToken: DEFAULT_DISCOGS_TOKEN,
+            auddToken: '',
             rows: 2,
             cols: 4,
             cubeCapacity: 60
@@ -2298,7 +2303,87 @@
     }
   }
 
-  /* SCHEDA DETTAGLIO E MODIFICA SINGOLO ALBUM CON ALTERNATIVE DISCOGS */
+  /* SCHEDA DETTAGLIO E MODIFICA SINGOLO ALBUM CON ALTERNATIVE DISCOGS, YOUTUBE MUSIC E TRACKLIST */
+  function renderDetailTracklistHtml(tracklist) {
+    if (!Array.isArray(tracklist) || !tracklist.length) {
+      return '<div style="font-size:12px;color:var(--text-muted);">Nessuna traccia disponibile per questa edizione.</div>';
+    }
+    return tracklist.map(t => `
+      <div class="tracklist-row">
+        <span class="track-pos">${esc(t.position || '•')}</span>
+        <span style="flex:1;color:#e2e8f0;font-weight:600;">${esc(t.title)}</span>
+        <span style="font-size:11px;color:var(--text-muted);">${esc(t.duration || '')}</span>
+      </div>
+    `).join('');
+  }
+
+  async function loadDetailTracklist(vinylId) {
+    const v = state.vinyls.find(item => item.id === vinylId);
+    const box = document.getElementById('detailTracklistBox');
+    const countEl = document.getElementById('detailTracklistCount');
+    if (!v || !box) return;
+
+    if (Array.isArray(v.tracklist) && v.tracklist.length) {
+      if (countEl) countEl.textContent = `(${v.tracklist.length})`;
+      box.innerHTML = renderDetailTracklistHtml(v.tracklist);
+      return;
+    }
+
+    const tokenOnly = state.settings.discogsToken
+      ? `?token=${encodeURIComponent(state.settings.discogsToken)}`
+      : '';
+    const tokenParam = state.settings.discogsToken
+      ? `&token=${encodeURIComponent(state.settings.discogsToken)}`
+      : '';
+
+    let releaseId = v.releaseId || '';
+    try {
+      if (!releaseId) {
+        const q = `${v.artist || ''} ${v.title || ''}`.trim();
+        if (q) {
+          const sRes = await fetch(`https://api.discogs.com/database/search?q=${encodeURIComponent(q)}&type=release&format=Vinyl&per_page=5${tokenParam}`, {
+            headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+          });
+          if (sRes.ok) {
+            const sData = await sRes.json();
+            const best = (sData.results || []).find(isVinylOnly) || (sData.results || [])[0];
+            if (best && best.id) {
+              releaseId = best.id;
+              v.releaseId = releaseId;
+            }
+          }
+        }
+      }
+
+      if (releaseId) {
+        const relRes = await fetch(`https://api.discogs.com/releases/${encodeURIComponent(releaseId)}${tokenOnly}`, {
+          headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+        });
+        if (relRes.ok) {
+          const relData = await relRes.json();
+          if (Array.isArray(relData.tracklist) && relData.tracklist.length) {
+            v.tracklist = relData.tracklist.map(t => ({
+              position: t.position || '',
+              title: t.title || '',
+              duration: t.duration || ''
+            }));
+            persistState();
+            const currentBox = document.getElementById('detailTracklistBox');
+            const currentCount = document.getElementById('detailTracklistCount');
+            if (currentCount) currentCount.textContent = `(${v.tracklist.length})`;
+            if (currentBox) currentBox.innerHTML = renderDetailTracklistHtml(v.tracklist);
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+
+    const currentBox = document.getElementById('detailTracklistBox');
+    if (currentBox) {
+      currentBox.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Tracklist non disponibile su Discogs per questo disco.</div>';
+    }
+  }
+
   function openVinylDetail(id) {
     const v = state.vinyls.find(item => item.id === id);
     if (!v) return;
@@ -2310,6 +2395,8 @@
     const subOptions = state.subNames.map((n, i) =>
       `<option value="${i + 1}" ${Number(v.sub) === i + 1 ? 'selected' : ''}>S${i + 1}: ${esc(n)}</option>`
     ).join('');
+
+    const cachedTracks = Array.isArray(v.tracklist) && v.tracklist.length ? v.tracklist : null;
 
     const body = document.getElementById('detailModalBody');
     body.innerHTML = `
@@ -2325,9 +2412,20 @@
         </div>
       </div>
 
+      <div style="margin-bottom:12px;">
+        <a class="btn btn-ytmusic" style="width:100%;" href="${buildYouTubeMusicUrl(v.artist, v.title)}" target="_blank" rel="noopener noreferrer">▶ Ascolta su YouTube Music ↗</a>
+      </div>
+
       <div class="card" style="background:var(--bg-input);margin-bottom:12px;font-size:12px;line-height:1.7;">
         <div><strong>Etichetta / Cat#:</strong> ${esc(v.label || 'Non specificata')}</div>
         <div><strong>Release Discogs:</strong> ${esc(v.releaseId || 'N/D')}</div>
+      </div>
+
+      <div class="card" style="background:var(--bg-input);margin-bottom:12px;">
+        <div class="label" style="margin-bottom:8px;">Tracce dell'Album <span id="detailTracklistCount">${cachedTracks ? '(' + cachedTracks.length + ')' : ''}</span></div>
+        <div id="detailTracklistBox" style="max-height:220px;overflow-y:auto;">
+          ${cachedTracks ? renderDetailTracklistHtml(cachedTracks) : '<div style="font-size:12px;color:var(--text-muted);">Carico tracce da Discogs...</div>'}
+        </div>
       </div>
 
       <div class="card" style="background:rgba(12,7,33,0.75);border-color:var(--amber);margin-bottom:12px;">
@@ -2358,6 +2456,7 @@
       <div id="discogsAltPicker" style="display:none;margin-top:10px;"></div>
     `;
     document.getElementById('detailModal').classList.add('open');
+    loadDetailTracklist(id);
   }
 
   /* MOSTRA LE ALTERNATIVE DISCOGS DA VALIDARE */
@@ -2419,6 +2518,7 @@
 
     showToast('Applico copertina e calcolo prezzo medio Discogs...');
     v.cover = r.cover_image || r.thumb || v.cover;
+    v.tracklist = null;
     if (r.id) v.releaseId = r.id;
     if (r.year && !v.year) v.year = r.year;
     if (r.label || r.catno) {
@@ -3419,92 +3519,165 @@ Vuoi aggiungerlo comunque?`
   }
 
   function stopListeningAndKaraoke() {
-    if (listenCountdownTimer) {
-      clearInterval(listenCountdownTimer);
-      listenCountdownTimer = null;
-    }
-    if (listenRecorder && listenRecorder.state !== 'inactive') {
-      try { listenRecorder.stop(); } catch (e) {}
-    }
-    listenRecorder = null;
-    if (listenStream) {
-      try { listenStream.getTracks().forEach(t => t.stop()); } catch (e) {}
-      listenStream = null;
-    }
-    isListeningAudio = false;
-    const wrap = document.getElementById('listenBtnWrap');
-    const lbl = document.getElementById('listenBtnLabel');
-    if (wrap) wrap.classList.remove('recording');
-    if (lbl) lbl.textContent = 'Ascolta';
+    finishAudioCapture(false);
     stopKaraokePlayback();
   }
 
+  function encodePcmToWavBlob(chunks, sampleRate) {
+    let totalLen = 0;
+    for (const c of chunks) totalLen += c.length;
+    const pcm = new Float32Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) {
+      pcm.set(c, offset);
+      offset += c.length;
+    }
+
+    // Downsample to 16000 Hz mono for crisp, lightweight WAV upload
+    const targetRate = 16000;
+    const ratio = sampleRate / targetRate;
+    const newLen = Math.max(1, Math.floor(pcm.length / ratio));
+    const downsampled = new Int16Array(newLen);
+    for (let i = 0; i < newLen; i++) {
+      const idx = Math.min(pcm.length - 1, Math.floor(i * ratio));
+      const s = Math.max(-1, Math.min(1, pcm[idx]));
+      downsampled[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+
+    const buffer = new ArrayBuffer(44 + downsampled.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (pos, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+    };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + downsampled.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, downsampled.length * 2, true);
+
+    let bytePos = 44;
+    for (let i = 0; i < downsampled.length; i++, bytePos += 2) {
+      view.setInt16(bytePos, downsampled[i], true);
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  let listenAudioCtx = null;
+  let listenProcessor = null;
+  let listenPcmChunks = [];
+  let listenSampleRate = 44100;
+
   async function toggleSongListening() {
     if (isListeningAudio) {
-      stopListeningAndKaraoke();
+      finishAudioCapture(false);
       document.getElementById('listenStatusText').textContent = 'Ascolto interrotto. Tocca per riprovare.';
       return;
     }
 
-    const key = (state.settings.geminiKey || '').trim();
-    if (!key) {
-      showToast('Inserisci la chiave Gemini in Impostazioni per il riconoscimento audio');
+    const geminiKey = (state.settings.geminiKey || '').trim();
+    const auddToken = (state.settings.auddToken || '').trim();
+    if (!geminiKey && !auddToken) {
+      showToast('Inserisci chiave Gemini (o token AudD) in Impostazioni');
       return;
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('Microfono non supportato su questo browser: usa la ricerca manuale');
+      showToast('Microfono non supportato: usa la ricerca manuale qui sotto');
       return;
     }
 
     try {
       stopKaraokePlayback();
-      listenStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
-
-      const chunks = [];
-      listenRecorder = new MediaRecorder(listenStream, mimeType ? { mimeType } : undefined);
-      listenRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-      listenRecorder.onstop = async () => {
-        if (listenStream) {
-          try { listenStream.getTracks().forEach(t => t.stop()); } catch (e) {}
-          listenStream = null;
+      // Disabilita filtri voce (cancellazione rumore/eco) che tagliano via la musica!
+      listenStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
         }
-        const wrap = document.getElementById('listenBtnWrap');
-        const lbl = document.getElementById('listenBtnLabel');
-        if (wrap) wrap.classList.remove('recording');
-        if (lbl) lbl.textContent = 'Ascolta';
-        isListeningAudio = false;
+      });
 
-        if (!chunks.length) return;
-        const blob = new Blob(chunks, { type: listenRecorder?.mimeType || 'audio/webm' });
-        await identifySongFromAudioBlob(blob);
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      listenAudioCtx = new AudioCtx();
+      listenSampleRate = listenAudioCtx.sampleRate || 44100;
+      const source = listenAudioCtx.createMediaStreamSource(listenStream);
+      listenProcessor = listenAudioCtx.createScriptProcessor(4096, 1, 1);
+      listenPcmChunks = [];
+
+      let peakLevel = 0;
+      listenProcessor.onaudioprocess = (e) => {
+        if (!isListeningAudio) return;
+        const input = e.inputBuffer.getChannelData(0);
+        listenPcmChunks.push(new Float32Array(input));
+        let sum = 0;
+        for (let i = 0; i < input.length; i += 8) sum += input[i] * input[i];
+        const rms = Math.sqrt(sum / (input.length / 8));
+        if (rms > peakLevel) peakLevel = rms;
       };
+
+      source.connect(listenProcessor);
+      listenProcessor.connect(listenAudioCtx.destination);
 
       isListeningAudio = true;
       document.getElementById('listenBtnWrap').classList.add('recording');
       document.getElementById('listenBtnLabel').textContent = 'Stop';
-      let secLeft = 7;
-      document.getElementById('listenStatusText').textContent = `Ascolto in corso... (${secLeft}s)`;
+      let secLeft = 10;
+      document.getElementById('listenStatusText').textContent = `Ascolto musica... (${secLeft}s)`;
 
-      listenRecorder.start();
       listenCountdownTimer = setInterval(() => {
         secLeft--;
         if (secLeft > 0) {
-          document.getElementById('listenStatusText').textContent = `Ascolto in corso... (${secLeft}s)`;
+          const signalHint = peakLevel > 0.012 ? ' • Segnale OK' : ' • Avvicina alla musica';
+          document.getElementById('listenStatusText').textContent = `Ascolto musica... (${secLeft}s)${signalHint}`;
         } else {
-          clearInterval(listenCountdownTimer);
-          listenCountdownTimer = null;
-          if (listenRecorder && listenRecorder.state === 'recording') {
-            listenRecorder.stop();
-          }
+          finishAudioCapture(true);
         }
       }, 1000);
     } catch (e) {
       showToast('Permesso microfono negato o non disponibile');
       stopListeningAndKaraoke();
+    }
+  }
+
+  async function finishAudioCapture(shouldAnalyze) {
+    if (listenCountdownTimer) {
+      clearInterval(listenCountdownTimer);
+      listenCountdownTimer = null;
+    }
+    isListeningAudio = false;
+
+    if (listenProcessor) {
+      try { listenProcessor.disconnect(); } catch (e) {}
+      listenProcessor = null;
+    }
+    if (listenAudioCtx) {
+      try { await listenAudioCtx.close(); } catch (e) {}
+      listenAudioCtx = null;
+    }
+    if (listenStream) {
+      try { listenStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      listenStream = null;
+    }
+
+    const wrap = document.getElementById('listenBtnWrap');
+    const lbl = document.getElementById('listenBtnLabel');
+    if (wrap) wrap.classList.remove('recording');
+    if (lbl) lbl.textContent = 'Ascolta';
+
+    const chunks = listenPcmChunks;
+    listenPcmChunks = [];
+    if (shouldAnalyze && chunks.length) {
+      const wavBlob = encodePcmToWavBlob(chunks, listenSampleRate);
+      await identifySongFromAudioBlob(wavBlob);
     }
   }
 
@@ -3520,14 +3693,54 @@ Vuoi aggiungerlo comunque?`
     });
   }
 
-  async function identifySongFromAudioBlob(blob) {
-    const statusEl = document.getElementById('listenStatusText');
-    statusEl.textContent = 'DJ Lloyd sta identificando il brano...';
-    const key = (state.settings.geminiKey || '').trim();
-    const base64Audio = await blobToBase64(blob);
-    const cleanMime = (blob.type || 'audio/webm').split(';')[0];
+  async function identifyWithAudd(wavBlob, auddToken) {
+    if (!auddToken) return null;
+    try {
+      const fd = new FormData();
+      fd.append('api_token', auddToken);
+      fd.append('file', wavBlob, 'sample.wav');
+      fd.append('return', 'lyrics');
+      const res = await fetchWithTimeout('https://api.audd.io/', { method: 'POST', body: fd }, 15000);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data.status === 'success' && data.result && (data.result.artist || data.result.title)) {
+        return {
+          artist: data.result.artist || '',
+          title: data.result.title || '',
+          album: data.result.album || '',
+          year: (data.result.release_date || '').slice(0, 4),
+          language: 'other'
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
 
-    const models = ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview'];
+  async function identifySongFromAudioBlob(wavBlob) {
+    const statusEl = document.getElementById('listenStatusText');
+    statusEl.textContent = 'DJ Lloyd sta analizzando la traccia audio...';
+
+    const auddToken = (state.settings.auddToken || '').trim();
+    if (auddToken) {
+      const auddMatch = await identifyWithAudd(wavBlob, auddToken);
+      if (auddMatch && (auddMatch.artist || auddMatch.title)) {
+        statusEl.textContent = `Riconosciuto: ${auddMatch.artist} - ${auddMatch.title}`;
+        await loadRecognizedSongExperience(auddMatch);
+        return;
+      }
+    }
+
+    const key = (state.settings.geminiKey || '').trim();
+    if (!key) {
+      statusEl.textContent = 'Brano non trovato. Inserisci chiave Gemini o token AudD in Impostazioni.';
+      return;
+    }
+
+    const base64Audio = await blobToBase64(wavBlob);
+    // Usa modelli Gemini con comprensione audio reale e prompt orientato a trascrizione testo + ricerca
+    const models = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+    let heardSnippet = '';
+
     for (const model of models) {
       try {
         const res = await fetchWithTimeout(
@@ -3539,30 +3752,60 @@ Vuoi aggiungerlo comunque?`
               contents: [{
                 parts: [
                   {
-                    text: 'Ascolta questo breve estratto audio e identifica la canzone. Rispondi SOLO con JSON valido: {"artist":"","title":"","album":"","year":"","language":"it|en|es|fr|de|other","confidence":"high|medium|low"}. Se non riconosci alcun brano lascia artist e title vuoti.'
+                    text: 'Sei un esperto di riconoscimento musicale. Ascolta attentamente questo audio WAV (voce cantata, melodia, strumentale).\n1) Trascrivi esattamente le parole cantate che senti.\n2) Identifica la canzone esatta (artista, titolo, album originale, anno, lingua).\nATTENZIONE: non tirare a indovinare canzoni famose a caso se non sei sicuro; se non sei certo al 100%, lascia artist e title vuoti ma compila sempre "heard_lyrics" con le parole cantate che hai sentito.\nRispondi SOLO con JSON valido: {"artist":"","title":"","album":"","year":"","language":"it|en|es|fr|de|other","heard_lyrics":"","confidence":"high|medium|low"}'
                   },
-                  { inline_data: { mime_type: cleanMime, data: base64Audio } }
+                  { inline_data: { mime_type: 'audio/wav', data: base64Audio } }
                 ]
-              }]
+              }],
+              generationConfig: { temperature: 0.1 }
             })
           },
-          18000
+          22000
         );
         if (!res.ok) continue;
         const json = await res.json();
         const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const cleaned = rawText.replace(/```json|```/g, '').trim();
         const info = JSON.parse(cleaned);
-        if (info.artist || info.title) {
+        if (info.heard_lyrics) heardSnippet = String(info.heard_lyrics).trim();
+
+        if ((info.artist || info.title) && info.confidence !== 'low') {
           statusEl.textContent = `Riconosciuto: ${info.artist} - ${info.title}`;
           await loadRecognizedSongExperience(info);
           return;
         }
+        break;
       } catch (e) {}
     }
 
-    statusEl.textContent = 'Brano non riconosciuto: avvicinati alla fonte sonora o cercalo manualmente qui sotto.';
-    showToast('Brano non riconosciuto');
+    // Fallback intelligente: cerca le parole cantate trascritte direttamente nel database testi LRCLIB!
+    if (heardSnippet && heardSnippet.length >= 6) {
+      statusEl.textContent = `Cerco dai versi sentiti: "${heardSnippet.slice(0, 42)}..."`;
+      try {
+        const lrcRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(heardSnippet)}`);
+        if (lrcRes.ok) {
+          const list = await lrcRes.json();
+          if (Array.isArray(list) && list.length) {
+            const best = list.find(x => x.syncedLyrics) || list[0];
+            statusEl.textContent = `Trovato dal testo: ${best.artistName} - ${best.trackName}`;
+            await loadRecognizedSongExperience({
+              artist: best.artistName || '',
+              title: best.trackName || '',
+              album: best.albumName || '',
+              year: '',
+              language: 'other',
+              prefetchedLrc: best
+            });
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+
+    statusEl.textContent = heardSnippet
+      ? `Versi rilevati ("${heardSnippet.slice(0, 35)}...") ma brano non identificato: prova la ricerca manuale o inserisci il token gratuito AudD.io in Impostazioni.`
+      : 'Audio troppo basso o non riconosciuto: avvicina il microfono alla musica o usa la ricerca manuale.';
+    showToast('Brano non riconosciuto con certezza');
   }
 
   async function searchManualSong() {
@@ -4024,6 +4267,7 @@ Vuoi aggiungerlo comunque?`
   function openSettings() {
     document.getElementById('setGeminiKey').value = state.settings.geminiKey || '';
     document.getElementById('setDiscogsToken').value = state.settings.discogsToken || DEFAULT_DISCOGS_TOKEN;
+    document.getElementById('setAuddToken').value = state.settings.auddToken || '';
     document.getElementById('setRows').value = state.settings.rows || 2;
     document.getElementById('setCols').value = state.settings.cols || 4;
     document.getElementById('setCap').value = state.settings.cubeCapacity || 60;
@@ -4033,6 +4277,7 @@ Vuoi aggiungerlo comunque?`
   function saveSettings() {
     state.settings.geminiKey = document.getElementById('setGeminiKey').value.trim();
     state.settings.discogsToken = document.getElementById('setDiscogsToken').value.trim() || DEFAULT_DISCOGS_TOKEN;
+    state.settings.auddToken = document.getElementById('setAuddToken').value.trim();
     state.settings.rows = Math.max(1, Math.min(8, Number(document.getElementById('setRows').value) || 2));
     state.settings.cols = Math.max(1, Math.min(8, Number(document.getElementById('setCols').value) || 4));
     state.settings.cubeCapacity = Math.max(10, Number(document.getElementById('setCap').value) || 60);
