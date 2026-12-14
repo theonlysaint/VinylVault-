@@ -2855,7 +2855,7 @@
     window._addFormTracklist = null;
     wrap.style.display = 'block';
     if (countEl) countEl.textContent = '';
-    box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Carico tracce dell'album da Discogs...</div>';
+    box.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">Carico tracce dell'album da Discogs...</div>`;
 
     const res = await fetchDiscogsTracklistForAlbum(releaseId, artist, title);
     if (res.releaseId && !document.getElementById('fReleaseId').value) {
@@ -3011,7 +3011,7 @@
     const clean = s => String(s || '')
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
     return `${clean(artist)}||${clean(title)}`;
