@@ -1304,6 +1304,11 @@
         </div>
       </div>
 
+      <div id="addTracklistWrap" style="display:none;background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:12px;padding:10px 12px;margin-bottom:12px;">
+        <div class="label" style="margin-bottom:6px;">Tracce dell'Album <span id="addTracklistCount"></span></div>
+        <div id="addTracklistBox" style="max-height:200px;overflow-y:auto;"></div>
+      </div>
+
       <input type="hidden" id="fReleaseId">
       <input type="hidden" id="fCoverData">
 
@@ -2278,7 +2283,7 @@
         const dcgUrl = buildDiscogsUrl(w.artist, w.title, w.releaseId);
 
         return `
-          <div class="vinyl-item">
+          <div class="vinyl-item" onclick="openWishDetail('${w.id}')">
             <img class="vinyl-cover" src="${w.cover || defaultCover()}" alt="">
             <div class="vinyl-info">
               <div class="vinyl-title">${esc(w.title)}</div>
@@ -2291,10 +2296,11 @@
               </div>
               ${w.notes ? `<div style="font-size:11px;color:#cbd5e1;margin-top:5px;">Note: ${esc(w.notes)}</div>` : ''}
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;">
-                <a class="btn btn-amazon" href="${amzUrl}" target="_blank" rel="noopener noreferrer">Amazon.it ↗</a>
-                <a class="btn btn-discogs" href="${dcgUrl}" target="_blank" rel="noopener noreferrer">Discogs ↗</a>
-                <button class="btn btn-emerald" onclick="promoteWishToShelf('${w.id}')">Trovato! → Scaffale</button>
-                <button class="btn btn-danger" onclick="deleteWish('${w.id}')">Rimuovi</button>
+                <button class="btn btn-outline" style="font-size:12px;padding:7px 10px;" onclick="event.stopPropagation();openWishDetail('${w.id}')">Scheda & Tracce</button>
+                <a class="btn btn-amazon" href="${amzUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Amazon.it ↗</a>
+                <a class="btn btn-discogs" href="${dcgUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Discogs ↗</a>
+                <button class="btn btn-emerald" onclick="event.stopPropagation();promoteWishToShelf('${w.id}')">Trovato! → Scaffale</button>
+                <button class="btn btn-danger" onclick="event.stopPropagation();deleteWish('${w.id}')">Rimuovi</button>
               </div>
             </div>
           </div>
@@ -2567,6 +2573,123 @@
     showToast('Rimosso dalla Wishlist');
   }
 
+  /* SCHEDA DETTAGLIO ALBUM IN WISHLIST (CON TRACKLIST & YOUTUBE MUSIC) */
+  async function loadWishDetailTracklist(wishId) {
+    const w = state.wishlist.find(item => item.id === wishId);
+    const box = document.getElementById('wishDetailTracklistBox');
+    const countEl = document.getElementById('wishDetailTracklistCount');
+    if (!w || !box) return;
+
+    if (Array.isArray(w.tracklist) && w.tracklist.length) {
+      if (countEl) countEl.textContent = `(${w.tracklist.length})`;
+      box.innerHTML = renderDetailTracklistHtml(w.tracklist);
+      return;
+    }
+
+    const res = await fetchDiscogsTracklistForAlbum(w.releaseId, w.artist, w.title);
+    if (res.releaseId && !w.releaseId) w.releaseId = res.releaseId;
+    if (res.tracklist && res.tracklist.length) {
+      w.tracklist = res.tracklist;
+      persistState();
+      const curBox = document.getElementById('wishDetailTracklistBox');
+      const curCount = document.getElementById('wishDetailTracklistCount');
+      if (curCount) curCount.textContent = `(${w.tracklist.length})`;
+      if (curBox) curBox.innerHTML = renderDetailTracklistHtml(w.tracklist);
+      return;
+    }
+
+    const curBox = document.getElementById('wishDetailTracklistBox');
+    if (curBox) {
+      curBox.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Tracklist non disponibile su Discogs per questo disco.</div>';
+    }
+  }
+
+  function openWishDetail(id) {
+    const w = state.wishlist.find(item => item.id === id);
+    if (!w) return;
+
+    const cachedTracks = Array.isArray(w.tracklist) && w.tracklist.length ? w.tracklist : null;
+    const body = document.getElementById('detailModalBody');
+    body.innerHTML = `
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;">
+        <img class="vinyl-cover" style="width:92px;height:92px;" src="${w.cover || defaultCover()}" alt="">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:17px;font-weight:800;color:#fff;line-height:1.25;">${esc(w.title)}</div>
+          <div style="font-size:14px;font-weight:700;color:var(--blue-neon);margin-top:3px;">${esc(w.artist)}</div>
+          <div class="badge-row" style="margin-top:6px;">
+            <span class="badge badge-amber">Wishlist</span>
+            ${w.genreYear ? `<span class="badge">${esc(w.genreYear)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <a class="btn btn-ytmusic" style="width:100%;" href="${buildYouTubeMusicUrl(w.artist, w.title)}" target="_blank" rel="noopener noreferrer">▶ Ascolta su YouTube Music ↗</a>
+      </div>
+
+      <div class="card" style="background:var(--bg-input);margin-bottom:12px;">
+        <div class="label" style="margin-bottom:8px;">Tracce dell'Album <span id="wishDetailTracklistCount">${cachedTracks ? '(' + cachedTracks.length + ')' : ''}</span></div>
+        <div id="wishDetailTracklistBox" style="max-height:220px;overflow-y:auto;">
+          ${cachedTracks ? renderDetailTracklistHtml(cachedTracks) : '<div style="font-size:12px;color:var(--text-muted);">Carico tracce da Discogs...</div>'}
+        </div>
+      </div>
+
+      <div class="card" style="background:rgba(12,7,33,0.75);border-color:var(--amber);margin-bottom:12px;">
+        <div class="label" style="margin-bottom:8px;">Modifica Dettagli Wishlist</div>
+        <div class="row-2">
+          <div>
+            <label class="label">Target Discogs (€)</label>
+            <input type="number" step="0.01" id="editWishTarget" value="${w.targetPrice !== undefined && w.targetPrice !== null ? esc(w.targetPrice) : ''}" placeholder="25.00">
+          </div>
+          <div>
+            <label class="label">Prezzo Amazon.it (€)</label>
+            <input type="number" step="0.01" id="editWishAmazon" value="${w.amazonPrice !== undefined && w.amazonPrice !== null ? esc(w.amazonPrice) : ''}" placeholder="29.90">
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label class="label">Priorità</label>
+            <select id="editWishPriority">
+              <option value="graal" ${w.priority === 'graal' ? 'selected' : ''}>Graal (Assoluta)</option>
+              <option value="alta" ${w.priority === 'alta' ? 'selected' : ''}>Alta</option>
+              <option value="normale" ${(!w.priority || w.priority === 'normale') ? 'selected' : ''}>Normale</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Genere / Anno</label>
+            <input type="text" id="editWishGenreYear" value="${esc(w.genreYear || '')}" placeholder="Rock • 1975">
+          </div>
+        </div>
+        <label class="label">Note stampa</label>
+        <input type="text" id="editWishNotes" value="${esc(w.notes || '')}" placeholder="Note per il mercatino..." style="margin-bottom:10px;">
+        <button class="btn btn-amber" onclick="saveWishDetailEdits('${w.id}')">Salva Modifiche</button>
+      </div>
+
+      <div class="row-2" style="margin-bottom:8px;">
+        <a class="btn btn-discogs" href="${buildDiscogsUrl(w.artist, w.title, w.releaseId)}" target="_blank" rel="noopener noreferrer">Vedi su Discogs ↗</a>
+        <a class="btn btn-amazon" href="${buildAmazonUrl(w.artist, w.title)}" target="_blank" rel="noopener noreferrer">Cerca Amazon.it ↗</a>
+      </div>
+
+      <button class="btn btn-emerald" style="width:100%;" onclick="closeModal('detailModal');promoteWishToShelf('${w.id}')">Trovato! Sposta nello Scaffale</button>
+    `;
+    document.getElementById('detailModal').classList.add('open');
+    loadWishDetailTracklist(id);
+  }
+
+  function saveWishDetailEdits(id) {
+    const w = state.wishlist.find(item => item.id === id);
+    if (!w) return;
+    w.targetPrice = document.getElementById('editWishTarget').value.trim();
+    w.amazonPrice = document.getElementById('editWishAmazon').value.trim();
+    w.priority = document.getElementById('editWishPriority').value;
+    w.genreYear = document.getElementById('editWishGenreYear').value.trim();
+    w.notes = document.getElementById('editWishNotes').value.trim();
+    persistState();
+    closeModal('detailModal');
+    renderCollection();
+    showToast('Scheda Wishlist aggiornata!');
+  }
+
   function promoteWishToShelf(id) {
     const idx = state.wishlist.findIndex(w => w.id === id);
     if (idx === -1) return;
@@ -2584,7 +2707,8 @@
       cube: cubes[0] || 'A1',
       sub: 1,
       cover: item.cover || '',
-      releaseId: item.releaseId || ''
+      releaseId: item.releaseId || '',
+      tracklist: Array.isArray(item.tracklist) ? item.tracklist : null
     });
     persistState();
     setCollectionMode('shelf');
@@ -2675,6 +2799,77 @@
     }, 380);
   }
 
+  /* RECUPERO TRACKLIST ALBUM DA DISCOGS (PER AGGIUNGI, SCAFFALE E WISHLIST) */
+  window._addFormTracklist = null;
+
+  async function fetchDiscogsTracklistForAlbum(releaseId, artist, title) {
+    const tokenOnly = state.settings.discogsToken
+      ? `?token=${encodeURIComponent(state.settings.discogsToken)}`
+      : '';
+    const tokenParam = state.settings.discogsToken
+      ? `&token=${encodeURIComponent(state.settings.discogsToken)}`
+      : '';
+
+    let resolvedId = releaseId || '';
+    try {
+      if (!resolvedId) {
+        const q = `${artist || ''} ${title || ''}`.trim();
+        if (q) {
+          const sRes = await fetch(`https://api.discogs.com/database/search?q=${encodeURIComponent(q)}&type=release&format=Vinyl&per_page=5${tokenParam}`, {
+            headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+          });
+          if (sRes.ok) {
+            const sData = await sRes.json();
+            const best = (sData.results || []).find(isVinylOnly) || (sData.results || [])[0];
+            if (best && best.id) resolvedId = best.id;
+          }
+        }
+      }
+
+      if (resolvedId) {
+        const relRes = await fetch(`https://api.discogs.com/releases/${encodeURIComponent(resolvedId)}${tokenOnly}`, {
+          headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+        });
+        if (relRes.ok) {
+          const relData = await relRes.json();
+          if (Array.isArray(relData.tracklist) && relData.tracklist.length) {
+            const tracks = relData.tracklist.map(t => ({
+              position: t.position || '',
+              title: t.title || '',
+              duration: t.duration || ''
+            }));
+            return { releaseId: resolvedId, tracklist: tracks };
+          }
+        }
+      }
+    } catch (e) {}
+    return { releaseId: resolvedId, tracklist: [] };
+  }
+
+  async function loadAddFormTracklist(releaseId, artist, title) {
+    const wrap = document.getElementById('addTracklistWrap');
+    const box = document.getElementById('addTracklistBox');
+    const countEl = document.getElementById('addTracklistCount');
+    if (!wrap || !box) return;
+
+    window._addFormTracklist = null;
+    wrap.style.display = 'block';
+    if (countEl) countEl.textContent = '';
+    box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Carico tracce dell'album da Discogs...</div>';
+
+    const res = await fetchDiscogsTracklistForAlbum(releaseId, artist, title);
+    if (res.releaseId && !document.getElementById('fReleaseId').value) {
+      document.getElementById('fReleaseId').value = res.releaseId;
+    }
+    if (res.tracklist && res.tracklist.length) {
+      window._addFormTracklist = res.tracklist;
+      if (countEl) countEl.textContent = `(${res.tracklist.length})`;
+      box.innerHTML = renderDetailTracklistHtml(res.tracklist);
+    } else {
+      box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Tracklist non disponibile su Discogs per questo disco.</div>';
+    }
+  }
+
   /* AUTOCOMPILAMENTO CON PREZZO MEDIO DISCOGS */
   async function selectDiscogsAC(target, index, scrollToForm) {
     const r = (window._lastAcResults || [])[index];
@@ -2713,6 +2908,10 @@
       }
     }
 
+    if (target !== 'wish') {
+      loadAddFormTracklist(r.id, artist, title);
+    }
+
     const medianPrice = await fetchDiscogsMedianPrice(r.id);
     if (medianPrice) {
       if (target === 'wish') {
@@ -2746,8 +2945,11 @@
       }
       if (best.id) {
         document.getElementById('fReleaseId').value = best.id;
+        loadAddFormTracklist(best.id, artist, title);
         const medianPrice = await fetchDiscogsMedianPrice(best.id);
         if (medianPrice) document.getElementById('fPrice').value = medianPrice;
+      } else {
+        loadAddFormTracklist('', artist, title);
       }
       if (!document.getElementById('fYear').value && best.year) {
         document.getElementById('fYear').value = best.year;
@@ -2851,7 +3053,8 @@ Vuoi aggiungerlo comunque?`
       cube: document.getElementById('fCube').value || 'A1',
       sub: Number(document.getElementById('fSub').value) || 1,
       cover: document.getElementById('fCoverData').value,
-      releaseId: document.getElementById('fReleaseId').value
+      releaseId: document.getElementById('fReleaseId').value,
+      tracklist: Array.isArray(window._addFormTracklist) ? window._addFormTracklist : null
     });
     persistState();
     resetAddForm();
@@ -2879,7 +3082,8 @@ Vuoi aggiungerlo comunque?`
       genreYear: `${document.getElementById('fGenre').value} ${document.getElementById('fYear').value}`.trim(),
       notes: document.getElementById('fLabel').value,
       cover: document.getElementById('fCoverData').value,
-      releaseId: document.getElementById('fReleaseId').value
+      releaseId: document.getElementById('fReleaseId').value,
+      tracklist: Array.isArray(window._addFormTracklist) ? window._addFormTracklist : null
     });
     persistState();
     resetAddForm();
@@ -2899,6 +3103,11 @@ Vuoi aggiungerlo comunque?`
       altPicker.style.display = 'none';
       altPicker.innerHTML = '';
     }
+    window._addFormTracklist = null;
+    const tlWrap = document.getElementById('addTracklistWrap');
+    const tlBox = document.getElementById('addTracklistBox');
+    if (tlWrap) tlWrap.style.display = 'none';
+    if (tlBox) tlBox.innerHTML = '';
   }
 
   /* SCELTA COPERTINA ALTERNATIVA PRIMA DI SALVARE NELLO SCAFFALE */
@@ -2970,6 +3179,7 @@ Vuoi aggiungerlo comunque?`
     }
 
     document.getElementById('addAltCoverPicker').style.display = 'none';
+    loadAddFormTracklist(r.id, document.getElementById('fArtist').value.trim(), document.getElementById('fTitle').value.trim());
     showToast('Copertina aggiornata! Aggiorno prezzo medio...');
     const medianPrice = await fetchDiscogsMedianPrice(r.id);
     if (medianPrice) {
