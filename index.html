@@ -3743,14 +3743,26 @@ Vuoi aggiungerlo comunque?`
       offset += c.length;
     }
 
-    // Downsample to 16000 Hz mono for crisp, lightweight WAV upload
-    const targetRate = 16000;
+    // Normalizzazione picco (AGC software) per rendere chiara anche musica lontana o a volume medio
+    let maxAbs = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      const a = Math.abs(pcm[i]);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const gain = maxAbs > 0.0015 ? Math.min(18, 0.88 / maxAbs) : 1;
+
+    // Downsample con filtro anti-aliasing (box average) a 22050 Hz mono per massima fedeltà voce + strumenti
+    const targetRate = 22050;
     const ratio = sampleRate / targetRate;
     const newLen = Math.max(1, Math.floor(pcm.length / ratio));
     const downsampled = new Int16Array(newLen);
     for (let i = 0; i < newLen; i++) {
-      const idx = Math.min(pcm.length - 1, Math.floor(i * ratio));
-      const s = Math.max(-1, Math.min(1, pcm[idx]));
+      const start = Math.floor(i * ratio);
+      const end = Math.min(pcm.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += pcm[j];
+      const avg = (sum / (end - start)) * gain;
+      const s = Math.max(-1, Math.min(1, avg));
       downsampled[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
     }
 
@@ -3783,6 +3795,7 @@ Vuoi aggiungerlo comunque?`
 
   let listenAudioCtx = null;
   let listenProcessor = null;
+  let listenMuteGain = null;
   let listenPcmChunks = [];
   let listenSampleRate = 44100;
 
@@ -3807,7 +3820,6 @@ Vuoi aggiungerlo comunque?`
 
     try {
       stopKaraokePlayback();
-      // Disabilita filtri voce (cancellazione rumore/eco) che tagliano via la musica!
       listenStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
@@ -3818,9 +3830,14 @@ Vuoi aggiungerlo comunque?`
 
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       listenAudioCtx = new AudioCtx();
+      if (listenAudioCtx.state === 'suspended') {
+        await listenAudioCtx.resume();
+      }
       listenSampleRate = listenAudioCtx.sampleRate || 44100;
       const source = listenAudioCtx.createMediaStreamSource(listenStream);
       listenProcessor = listenAudioCtx.createScriptProcessor(4096, 1, 1);
+      listenMuteGain = listenAudioCtx.createGain();
+      listenMuteGain.gain.value = 0;
       listenPcmChunks = [];
 
       let peakLevel = 0;
@@ -3835,18 +3852,19 @@ Vuoi aggiungerlo comunque?`
       };
 
       source.connect(listenProcessor);
-      listenProcessor.connect(listenAudioCtx.destination);
+      listenProcessor.connect(listenMuteGain);
+      listenMuteGain.connect(listenAudioCtx.destination);
 
       isListeningAudio = true;
       document.getElementById('listenBtnWrap').classList.add('recording');
       document.getElementById('listenBtnLabel').textContent = 'Stop';
-      let secLeft = 10;
+      let secLeft = 15;
       document.getElementById('listenStatusText').textContent = `Ascolto musica... (${secLeft}s)`;
 
       listenCountdownTimer = setInterval(() => {
         secLeft--;
         if (secLeft > 0) {
-          const signalHint = peakLevel > 0.012 ? ' • Segnale OK' : ' • Avvicina alla musica';
+          const signalHint = peakLevel > 0.008 ? ' • Segnale OK' : ' • Avvicina alla musica';
           document.getElementById('listenStatusText').textContent = `Ascolto musica... (${secLeft}s)${signalHint}`;
         } else {
           finishAudioCapture(true);
@@ -3868,6 +3886,10 @@ Vuoi aggiungerlo comunque?`
     if (listenProcessor) {
       try { listenProcessor.disconnect(); } catch (e) {}
       listenProcessor = null;
+    }
+    if (listenMuteGain) {
+      try { listenMuteGain.disconnect(); } catch (e) {}
+      listenMuteGain = null;
     }
     if (listenAudioCtx) {
       try { await listenAudioCtx.close(); } catch (e) {}
@@ -3910,7 +3932,7 @@ Vuoi aggiungerlo comunque?`
       fd.append('api_token', auddToken);
       fd.append('file', wavBlob, 'sample.wav');
       fd.append('return', 'lyrics');
-      const res = await fetchWithTimeout('https://api.audd.io/', { method: 'POST', body: fd }, 15000);
+      const res = await fetchWithTimeout('https://api.audd.io/', { method: 'POST', body: fd }, 18000);
       if (!res.ok) return null;
       const data = await res.json();
       if (data.status === 'success' && data.result && (data.result.artist || data.result.title)) {
@@ -3928,7 +3950,7 @@ Vuoi aggiungerlo comunque?`
 
   async function identifySongFromAudioBlob(wavBlob) {
     const statusEl = document.getElementById('listenStatusText');
-    statusEl.textContent = 'DJ Lloyd sta analizzando la traccia audio...';
+    statusEl.textContent = 'DJ Lloyd sta analizzando i 15s di audio...';
 
     const auddToken = (state.settings.auddToken || '').trim();
     if (auddToken) {
@@ -3947,9 +3969,9 @@ Vuoi aggiungerlo comunque?`
     }
 
     const base64Audio = await blobToBase64(wavBlob);
-    // Usa modelli Gemini con comprensione audio reale e prompt orientato a trascrizione testo + ricerca
     const models = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
     let heardSnippet = '';
+    let lastErrMsg = '';
 
     for (const model of models) {
       try {
@@ -3962,7 +3984,7 @@ Vuoi aggiungerlo comunque?`
               contents: [{
                 parts: [
                   {
-                    text: 'Sei un esperto di riconoscimento musicale. Ascolta attentamente questo audio WAV (voce cantata, melodia, strumentale).\n1) Trascrivi esattamente le parole cantate che senti.\n2) Identifica la canzone esatta (artista, titolo, album originale, anno, lingua).\nATTENZIONE: non tirare a indovinare canzoni famose a caso se non sei sicuro; se non sei certo al 100%, lascia artist e title vuoti ma compila sempre "heard_lyrics" con le parole cantate che hai sentito.\nRispondi SOLO con JSON valido: {"artist":"","title":"","album":"","year":"","language":"it|en|es|fr|de|other","heard_lyrics":"","confidence":"high|medium|low"}'
+                    text: 'Ascolta con attenzione questi 15 secondi di musica registrati dal microfono.\n1) Trascrivi parola per parola i versi cantati che senti (nella lingua originale in cui sono cantati).\n2) Se riconosci con certezza la canzone dai versi cantati o dalla melodia, indica artista, titolo e album.\n3) Se non sei sicuro al 100%, lascia artist e title vuoti ma scrivi comunque in "heard_lyrics" tutte le parole cantate che riesci a distinguere.\nRispondi SOLO con JSON valido: {"artist":"","title":"","album":"","year":"","language":"it|en|es|fr|de|other","heard_lyrics":"","confidence":"high|medium|low"}'
                   },
                   { inline_data: { mime_type: 'audio/wav', data: base64Audio } }
                 ]
@@ -3970,51 +3992,71 @@ Vuoi aggiungerlo comunque?`
               generationConfig: { temperature: 0.1 }
             })
           },
-          22000
+          28000
         );
-        if (!res.ok) continue;
+        if (!res.ok) {
+          lastErrMsg = `HTTP ${res.status}`;
+          continue;
+        }
         const json = await res.json();
         const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const cleaned = rawText.replace(/```json|```/g, '').trim();
         const info = JSON.parse(cleaned);
         if (info.heard_lyrics) heardSnippet = String(info.heard_lyrics).trim();
 
-        if ((info.artist || info.title) && info.confidence !== 'low') {
+        if ((info.artist || info.title) && info.confidence === 'high') {
+          statusEl.textContent = `Riconosciuto: ${info.artist} - ${info.title}`;
+          await loadRecognizedSongExperience(info);
+          return;
+        }
+        if ((info.artist || info.title) && !heardSnippet) {
           statusEl.textContent = `Riconosciuto: ${info.artist} - ${info.title}`;
           await loadRecognizedSongExperience(info);
           return;
         }
         break;
-      } catch (e) {}
+      } catch (e) {
+        lastErrMsg = e && e.name === 'AbortError' ? 'timeout' : 'errore analisi';
+      }
     }
 
-    // Fallback intelligente: cerca le parole cantate trascritte direttamente nel database testi LRCLIB!
-    if (heardSnippet && heardSnippet.length >= 6) {
-      statusEl.textContent = `Cerco dai versi sentiti: "${heardSnippet.slice(0, 42)}..."`;
-      try {
-        const lrcRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(heardSnippet)}`);
-        if (lrcRes.ok) {
-          const list = await lrcRes.json();
-          if (Array.isArray(list) && list.length) {
-            const best = list.find(x => x.syncedLyrics) || list[0];
-            statusEl.textContent = `Trovato dal testo: ${best.artistName} - ${best.trackName}`;
-            await loadRecognizedSongExperience({
-              artist: best.artistName || '',
-              title: best.trackName || '',
-              album: best.albumName || '',
-              year: '',
-              language: 'other',
-              prefetchedLrc: best
-            });
-            return;
+    // Ricerca diretta sui versi trascritti nel database testi LRCLIB (anche a frammenti progressivi)
+    if (heardSnippet && heardSnippet.length >= 5) {
+      statusEl.textContent = `Cerco dai versi sentiti: "${heardSnippet.slice(0, 46)}..."`;
+      const words = heardSnippet.replace(/[.,!?;:"()]/g, ' ').split(/\s+/).filter(Boolean);
+      const queries = [heardSnippet];
+      if (words.length > 7) queries.push(words.slice(0, 7).join(' '));
+      if (words.length > 7) queries.push(words.slice(-7).join(' '));
+
+      for (const q of queries) {
+        try {
+          const lrcRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+          if (lrcRes.ok) {
+            const list = await lrcRes.json();
+            if (Array.isArray(list) && list.length) {
+              const best = list.find(x => x.syncedLyrics) || list[0];
+              statusEl.textContent = `Trovato dal testo: ${best.artistName} - ${best.trackName}`;
+              await loadRecognizedSongExperience({
+                artist: best.artistName || '',
+                title: best.trackName || '',
+                album: best.albumName || '',
+                year: '',
+                language: 'other',
+                prefetchedLrc: best
+              });
+              return;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
     }
 
-    statusEl.textContent = heardSnippet
-      ? `Versi rilevati ("${heardSnippet.slice(0, 35)}...") ma brano non identificato: prova la ricerca manuale o inserisci il token gratuito AudD.io in Impostazioni.`
-      : 'Audio troppo basso o non riconosciuto: avvicina il microfono alla musica o usa la ricerca manuale.';
+    if (heardSnippet) {
+      document.getElementById('manualSongInput').value = heardSnippet.slice(0, 60);
+      statusEl.textContent = `Versi rilevati ("${heardSnippet.slice(0, 40)}...") ma brano non confermato: premi Cerca qui sotto o usa token AudD.io`;
+    } else {
+      statusEl.textContent = `Brano non riconosciuto (${lastErrMsg || 'audio poco chiaro'}): per impronta stile Shazam inserisci il token gratuito AudD.io in Impostazioni.`;
+    }
     showToast('Brano non riconosciuto con certezza');
   }
 
