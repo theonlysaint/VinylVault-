@@ -1491,8 +1491,19 @@
     <label class="label">Token Personale Discogs</label>
     <input type="text" id="setDiscogsToken" placeholder="XSiVCBoirlkKyeakEqUsPeyLbgcSvAoiEklLZAZQ">
 
-    <label class="label">Token AudD.io (Audio Fingerprinting Shazam-style)</label>
-    <input type="text" id="setAuddToken" placeholder="Opzionale: token gratuito da dashboard.audd.io per impronta audio precisa">
+    <label class="label">ACRCloud Host (Audio Fingerprinting)</label>
+    <input type="text" id="setAcrHost" placeholder="identify-eu-west-1.acrcloud.com">
+
+    <div class="row-2">
+      <div>
+        <label class="label">ACRCloud Access Key</label>
+        <input type="text" id="setAcrAccessKey" placeholder="Access Key">
+      </div>
+      <div>
+        <label class="label">ACRCloud Secret Key</label>
+        <input type="password" id="setAcrSecretKey" placeholder="Secret Key">
+      </div>
+    </div>
 
     <div class="row-2">
       <div>
@@ -1570,7 +1581,9 @@
     settings: {
       geminiKey: DEFAULT_GEMINI_KEY,
       discogsToken: DEFAULT_DISCOGS_TOKEN,
-      auddToken: '',
+      acrHost: 'identify-eu-west-1.acrcloud.com',
+      acrAccessKey: 'e898c48d98e7a6cf62c0e9344d432f2e',
+      acrSecretKey: 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw',
       rows: 2,
       cols: 4,
       cubeCapacity: 60
@@ -1617,11 +1630,16 @@
           const mergedSettings = Object.assign({
             geminiKey: DEFAULT_GEMINI_KEY,
             discogsToken: DEFAULT_DISCOGS_TOKEN,
-            auddToken: '',
+            acrHost: 'identify-eu-west-1.acrcloud.com',
+            acrAccessKey: 'e898c48d98e7a6cf62c0e9344d432f2e',
+            acrSecretKey: 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw',
             rows: 2,
             cols: 4,
             cubeCapacity: 60
           }, parsed.settings || {});
+          if (!mergedSettings.acrHost) mergedSettings.acrHost = 'identify-eu-west-1.acrcloud.com';
+          if (!mergedSettings.acrAccessKey) mergedSettings.acrAccessKey = 'e898c48d98e7a6cf62c0e9344d432f2e';
+          if (!mergedSettings.acrSecretKey) mergedSettings.acrSecretKey = 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw';
           if (!mergedSettings.discogsToken || mergedSettings.discogsToken === 'VinylVaultDiscogsToken2026') {
             mergedSettings.discogsToken = DEFAULT_DISCOGS_TOKEN;
           }
@@ -3807,9 +3825,9 @@ Vuoi aggiungerlo comunque?`
     }
 
     const geminiKey = (state.settings.geminiKey || '').trim();
-    const auddToken = (state.settings.auddToken || '').trim();
-    if (!geminiKey && !auddToken) {
-      showToast('Inserisci chiave Gemini (o token AudD) in Impostazioni');
+    const acrAccessKey = (state.settings.acrAccessKey || '').trim();
+    if (!geminiKey && !acrAccessKey) {
+      showToast('Inserisci credenziali ACRCloud o chiave Gemini in Impostazioni');
       return;
     }
 
@@ -3925,24 +3943,62 @@ Vuoi aggiungerlo comunque?`
     });
   }
 
-  async function identifyWithAudd(wavBlob, auddToken) {
-    if (!auddToken) return null;
+  async function computeHmacSha1Base64(secretKey, stringToSign) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secretKey),
+      { name: 'HMAC', hash: 'SHA-1' },
+      false,
+      ['sign']
+    );
+    const sig = await crypto.subtle.sign('HMAC', key, enc.encode(stringToSign));
+    const bytes = new Uint8Array(sig);
+    let bin = '';
+    for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  async function identifyWithAcrCloud(wavBlob) {
+    const host = (state.settings.acrHost || '').trim();
+    const accessKey = (state.settings.acrAccessKey || '').trim();
+    const secretKey = (state.settings.acrSecretKey || '').trim();
+    if (!host || !accessKey || !secretKey) return null;
+
     try {
+      const httpMethod = 'POST';
+      const httpUri = '/v1/identify';
+      const dataType = 'audio';
+      const signatureVersion = '1';
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const stringToSign = [httpMethod, httpUri, accessKey, dataType, signatureVersion, timestamp].join('\n');
+      const signature = await computeHmacSha1Base64(secretKey, stringToSign);
+
       const fd = new FormData();
-      fd.append('api_token', auddToken);
-      fd.append('file', wavBlob, 'sample.wav');
-      fd.append('return', 'lyrics');
-      const res = await fetchWithTimeout('https://api.audd.io/', { method: 'POST', body: fd }, 18000);
+      fd.append('sample', wavBlob, 'sample.wav');
+      fd.append('sample_bytes', String(wavBlob.size));
+      fd.append('access_key', accessKey);
+      fd.append('data_type', dataType);
+      fd.append('signature_version', signatureVersion);
+      fd.append('signature', signature);
+      fd.append('timestamp', timestamp);
+
+      const res = await fetchWithTimeout(`https://${host}/v1/identify`, {
+        method: 'POST',
+        body: fd
+      }, 18000);
       if (!res.ok) return null;
       const data = await res.json();
-      if (data.status === 'success' && data.result && (data.result.artist || data.result.title)) {
-        return {
-          artist: data.result.artist || '',
-          title: data.result.title || '',
-          album: data.result.album || '',
-          year: (data.result.release_date || '').slice(0, 4),
-          language: 'other'
-        };
+
+      if (data && data.status && data.status.code === 0 && data.metadata && Array.isArray(data.metadata.music) && data.metadata.music.length) {
+        const m = data.metadata.music[0];
+        const artist = Array.isArray(m.artists) && m.artists.length ? (m.artists[0].name || '') : '';
+        const title = m.title || '';
+        const album = (m.album && m.album.name) ? m.album.name : '';
+        const year = (m.release_date || '').slice(0, 4);
+        if (artist || title) {
+          return { artist, title, album, year, language: 'other' };
+        }
       }
     } catch (e) {}
     return null;
@@ -3950,24 +4006,22 @@ Vuoi aggiungerlo comunque?`
 
   async function identifySongFromAudioBlob(wavBlob) {
     const statusEl = document.getElementById('listenStatusText');
-    statusEl.textContent = 'DJ Lloyd sta analizzando i 15s di audio...';
+    statusEl.textContent = 'DJ Lloyd sta analizzando l\'impronta audio...';
 
-    const auddToken = (state.settings.auddToken || '').trim();
-    if (auddToken) {
-      const auddMatch = await identifyWithAudd(wavBlob, auddToken);
-      if (auddMatch && (auddMatch.artist || auddMatch.title)) {
-        statusEl.textContent = `Riconosciuto: ${auddMatch.artist} - ${auddMatch.title}`;
-        await loadRecognizedSongExperience(auddMatch);
-        return;
-      }
+    const acrMatch = await identifyWithAcrCloud(wavBlob);
+    if (acrMatch && (acrMatch.artist || acrMatch.title)) {
+      statusEl.textContent = `Riconosciuto: ${acrMatch.artist} - ${acrMatch.title}`;
+      await loadRecognizedSongExperience(acrMatch);
+      return;
     }
 
     const key = (state.settings.geminiKey || '').trim();
     if (!key) {
-      statusEl.textContent = 'Brano non trovato. Inserisci chiave Gemini o token AudD in Impostazioni.';
+      statusEl.textContent = 'Brano non trovato su ACRCloud. Inserisci anche la chiave Gemini in Impostazioni per il fallback.';
       return;
     }
 
+    statusEl.textContent = 'Analisi versi e melodia con DJ Lloyd AI...';
     const base64Audio = await blobToBase64(wavBlob);
     const models = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
     let heardSnippet = '';
@@ -4020,7 +4074,6 @@ Vuoi aggiungerlo comunque?`
       }
     }
 
-    // Ricerca diretta sui versi trascritti nel database testi LRCLIB (anche a frammenti progressivi)
     if (heardSnippet && heardSnippet.length >= 5) {
       statusEl.textContent = `Cerco dai versi sentiti: "${heardSnippet.slice(0, 46)}..."`;
       const words = heardSnippet.replace(/[.,!?;:"()]/g, ' ').split(/\s+/).filter(Boolean);
@@ -4053,9 +4106,9 @@ Vuoi aggiungerlo comunque?`
 
     if (heardSnippet) {
       document.getElementById('manualSongInput').value = heardSnippet.slice(0, 60);
-      statusEl.textContent = `Versi rilevati ("${heardSnippet.slice(0, 40)}...") ma brano non confermato: premi Cerca qui sotto o usa token AudD.io`;
+      statusEl.textContent = `Versi rilevati ("${heardSnippet.slice(0, 40)}...") ma brano non confermato: premi Cerca qui sotto`;
     } else {
-      statusEl.textContent = `Brano non riconosciuto (${lastErrMsg || 'audio poco chiaro'}): per impronta stile Shazam inserisci il token gratuito AudD.io in Impostazioni.`;
+      statusEl.textContent = `Brano non riconosciuto (${lastErrMsg || 'audio poco chiaro'}): avvicina il microfono alla musica o usa la ricerca manuale.`;
     }
     showToast('Brano non riconosciuto con certezza');
   }
@@ -4519,7 +4572,9 @@ Vuoi aggiungerlo comunque?`
   function openSettings() {
     document.getElementById('setGeminiKey').value = state.settings.geminiKey || '';
     document.getElementById('setDiscogsToken').value = state.settings.discogsToken || DEFAULT_DISCOGS_TOKEN;
-    document.getElementById('setAuddToken').value = state.settings.auddToken || '';
+    document.getElementById('setAcrHost').value = state.settings.acrHost || 'identify-eu-west-1.acrcloud.com';
+    document.getElementById('setAcrAccessKey').value = state.settings.acrAccessKey || 'e898c48d98e7a6cf62c0e9344d432f2e';
+    document.getElementById('setAcrSecretKey').value = state.settings.acrSecretKey || 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw';
     document.getElementById('setRows').value = state.settings.rows || 2;
     document.getElementById('setCols').value = state.settings.cols || 4;
     document.getElementById('setCap').value = state.settings.cubeCapacity || 60;
@@ -4529,7 +4584,9 @@ Vuoi aggiungerlo comunque?`
   function saveSettings() {
     state.settings.geminiKey = document.getElementById('setGeminiKey').value.trim();
     state.settings.discogsToken = document.getElementById('setDiscogsToken').value.trim() || DEFAULT_DISCOGS_TOKEN;
-    state.settings.auddToken = document.getElementById('setAuddToken').value.trim();
+    state.settings.acrHost = document.getElementById('setAcrHost').value.trim();
+    state.settings.acrAccessKey = document.getElementById('setAcrAccessKey').value.trim();
+    state.settings.acrSecretKey = document.getElementById('setAcrSecretKey').value.trim();
     state.settings.rows = Math.max(1, Math.min(8, Number(document.getElementById('setRows').value) || 2));
     state.settings.cols = Math.max(1, Math.min(8, Number(document.getElementById('setCols').value) || 4));
     state.settings.cubeCapacity = Math.max(10, Number(document.getElementById('setCap').value) || 60);
