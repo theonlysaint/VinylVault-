@@ -458,104 +458,6 @@
     color: #fff;
   }
 
-  /* HELPER COLORE COSTINA & FLIP FRONTE/RETRO */
-  function getSpineGradient(seedStr) {
-    const palettes = [
-      'linear-gradient(90deg, #271863 0%, #170e3b 65%, #11092c 100%)',
-      'linear-gradient(90deg, #1e293b 0%, #111827 65%, #0b0f1a 100%)',
-      'linear-gradient(90deg, #3b1d5e 0%, #1e1038 65%, #120826 100%)',
-      'linear-gradient(90deg, #16324f 0%, #0d1f33 65%, #081321 100%)',
-      'linear-gradient(90deg, #3a1f2d 0%, #211019 65%, #140910 100%)',
-      'linear-gradient(90deg, #1f3630 0%, #10211c 65%, #0a1411 100%)'
-    ];
-    let h = 0;
-    const s = String(seedStr || '');
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return palettes[h % palettes.length];
-  }
-
-  function buildFlipBackTracksHtml(tracklist) {
-    if (!Array.isArray(tracklist) || !tracklist.length) {
-      return '<div style="color:var(--text-muted);font-size:10px;padding-top:8px;text-align:center;">Apri la scheda per caricare la tracklist da Discogs.</div>';
-    }
-    return tracklist.slice(0, 14).map(t => `
-      <div class="flip-back-track-row">
-        <span class="flip-back-pos">${esc(t.position || '•')}</span>
-        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.title || '')}</span>
-      </div>
-    `).join('') + (tracklist.length > 14 ? `<div style="font-size:9px;color:var(--text-muted);text-align:center;margin-top:3px;">+${tracklist.length - 14} altre tracce</div>` : '');
-  }
-
-  function toggleCoverFlip(el, ev) {
-    if (ev) ev.stopPropagation();
-    const scene = el.classList.contains('flip-card-scene') ? el : el.closest('.flip-card-scene');
-    if (scene) scene.classList.toggle('is-flipped');
-  }
-
-  /* VISTA PILA DI COSTINE ORIZZONTALI */
-  let pulledSpineId = null;
-  function renderSpinesStackView(container, items) {
-    container.innerHTML = `
-      <div class="spines-stage">
-        <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-bottom:4px;">
-          Tocca una costina per estrarre la copertina • Tocca la copertina per girarla
-        </div>
-        ${items.map((v, idx) => {
-          const isPulled = pulledSpineId === v.id;
-          const bg = getSpineGradient(v.artist + v.title);
-          return `
-            <div class="spine-row-wrap ${isPulled ? 'is-pulled' : ''}" data-vid="${esc(v.id)}">
-              <div class="spine-bar" style="background:${bg};" onclick="toggleSpinePull('${esc(v.id)}')">
-                <div class="spine-bar-main">
-                  <span class="spine-idx">#${idx + 1}</span>
-                  <span class="spine-title">${esc(v.title)}</span>
-                </div>
-                <span class="spine-artist">${esc(v.artist)}</span>
-                ${v.year ? `<span class="spine-year">${esc(v.year)}</span>` : ''}
-              </div>
-              <div class="spine-drawer">
-                <div class="flip-card-wrap">
-                  <div class="flip-card-scene is-compact" onclick="toggleCoverFlip(this, event)">
-                    <div class="flip-card-inner">
-                      <div class="flip-face flip-face-front">
-                        <img src="${v.cover || defaultCover()}" alt="${esc(v.title)}">
-                        <span class="flip-badge">↻ Gira</span>
-                      </div>
-                      <div class="flip-face flip-face-back">
-                        <div class="flip-back-head">
-                          <div class="flip-back-title">${esc(v.title)}</div>
-                          <div class="flip-back-sub">${esc(v.artist)} ${v.year ? '• ' + esc(v.year) : ''}</div>
-                        </div>
-                        <div class="flip-back-tracks" id="spineBackTracks_${esc(v.id)}">
-                          ${buildFlipBackTracksHtml(v.tracklist)}
-                        </div>
-                        <div class="flip-back-foot">
-                          <span>${esc(v.label || 'Vinile')}</span>
-                          <span>S${v.sub || 1}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="flip-action-row">
-                    <button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:11px;border-color:var(--amber);color:var(--amber-glow);" onclick="event.stopPropagation();const sc=this.closest('.spine-drawer').querySelector('.flip-card-scene');toggleCoverFlip(sc, event)">↻ Fronte / Retro</button>
-                    <button type="button" class="btn btn-primary" style="width:auto;padding:6px 12px;font-size:11px;" onclick="event.stopPropagation();openVinylDetail('${esc(v.id)}')">Apri Scheda</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-  }
-
-  function toggleSpinePull(id) {
-    pulledSpineId = pulledSpineId === id ? null : id;
-    document.querySelectorAll('.spine-row-wrap').forEach(el => {
-      el.classList.toggle('is-pulled', el.getAttribute('data-vid') === pulledSpineId);
-    });
-  }
-
   /* VISTA CASSETTA (CRATE) 60FPS CON RITAGLIO PULITO */
   .crate-wrap {
     user-select: none;
@@ -2264,6 +2166,104 @@
     } else if (state.shelfViewMode === '3d') {
       render3dShelfView(listEl, items);
     }
+  }
+
+  /* HELPER COLORE COSTINA & FLIP FRONTE/RETRO */
+  function getSpineGradient(seedStr) {
+    const palettes = [
+      'linear-gradient(90deg, #271863 0%, #170e3b 65%, #11092c 100%)',
+      'linear-gradient(90deg, #1e293b 0%, #111827 65%, #0b0f1a 100%)',
+      'linear-gradient(90deg, #3b1d5e 0%, #1e1038 65%, #120826 100%)',
+      'linear-gradient(90deg, #16324f 0%, #0d1f33 65%, #081321 100%)',
+      'linear-gradient(90deg, #3a1f2d 0%, #211019 65%, #140910 100%)',
+      'linear-gradient(90deg, #1f3630 0%, #10211c 65%, #0a1411 100%)'
+    ];
+    let h = 0;
+    const s = String(seedStr || '');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return palettes[h % palettes.length];
+  }
+
+  function buildFlipBackTracksHtml(tracklist) {
+    if (!Array.isArray(tracklist) || !tracklist.length) {
+      return '<div style="color:var(--text-muted);font-size:10px;padding-top:8px;text-align:center;">Apri la scheda per caricare la tracklist da Discogs.</div>';
+    }
+    return tracklist.slice(0, 14).map(t => `
+      <div class="flip-back-track-row">
+        <span class="flip-back-pos">${esc(t.position || '•')}</span>
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.title || '')}</span>
+      </div>
+    `).join('') + (tracklist.length > 14 ? `<div style="font-size:9px;color:var(--text-muted);text-align:center;margin-top:3px;">+${tracklist.length - 14} altre tracce</div>` : '');
+  }
+
+  function toggleCoverFlip(el, ev) {
+    if (ev) ev.stopPropagation();
+    const scene = el.classList.contains('flip-card-scene') ? el : el.closest('.flip-card-scene');
+    if (scene) scene.classList.toggle('is-flipped');
+  }
+
+  /* VISTA PILA DI COSTINE ORIZZONTALI */
+  let pulledSpineId = null;
+  function renderSpinesStackView(container, items) {
+    container.innerHTML = `
+      <div class="spines-stage">
+        <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-bottom:4px;">
+          Tocca una costina per estrarre la copertina • Tocca la copertina per girarla
+        </div>
+        ${items.map((v, idx) => {
+          const isPulled = pulledSpineId === v.id;
+          const bg = getSpineGradient(v.artist + v.title);
+          return `
+            <div class="spine-row-wrap ${isPulled ? 'is-pulled' : ''}" data-vid="${esc(v.id)}">
+              <div class="spine-bar" style="background:${bg};" onclick="toggleSpinePull('${esc(v.id)}')">
+                <div class="spine-bar-main">
+                  <span class="spine-idx">#${idx + 1}</span>
+                  <span class="spine-title">${esc(v.title)}</span>
+                </div>
+                <span class="spine-artist">${esc(v.artist)}</span>
+                ${v.year ? `<span class="spine-year">${esc(v.year)}</span>` : ''}
+              </div>
+              <div class="spine-drawer">
+                <div class="flip-card-wrap">
+                  <div class="flip-card-scene is-compact" onclick="toggleCoverFlip(this, event)">
+                    <div class="flip-card-inner">
+                      <div class="flip-face flip-face-front">
+                        <img src="${v.cover || defaultCover()}" alt="${esc(v.title)}">
+                        <span class="flip-badge">↻ Gira</span>
+                      </div>
+                      <div class="flip-face flip-face-back">
+                        <div class="flip-back-head">
+                          <div class="flip-back-title">${esc(v.title)}</div>
+                          <div class="flip-back-sub">${esc(v.artist)} ${v.year ? '• ' + esc(v.year) : ''}</div>
+                        </div>
+                        <div class="flip-back-tracks" id="spineBackTracks_${esc(v.id)}">
+                          ${buildFlipBackTracksHtml(v.tracklist)}
+                        </div>
+                        <div class="flip-back-foot">
+                          <span>${esc(v.label || 'Vinile')}</span>
+                          <span>S${v.sub || 1}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flip-action-row">
+                    <button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:11px;border-color:var(--amber);color:var(--amber-glow);" onclick="event.stopPropagation();const sc=this.closest('.spine-drawer').querySelector('.flip-card-scene');toggleCoverFlip(sc, event)">↻ Fronte / Retro</button>
+                    <button type="button" class="btn btn-primary" style="width:auto;padding:6px 12px;font-size:11px;" onclick="event.stopPropagation();openVinylDetail('${esc(v.id)}')">Apri Scheda</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function toggleSpinePull(id) {
+    pulledSpineId = pulledSpineId === id ? null : id;
+    document.querySelectorAll('.spine-row-wrap').forEach(el => {
+      el.classList.toggle('is-pulled', el.getAttribute('data-vid') === pulledSpineId);
+    });
   }
 
   /* VISTA CASSETTA (CRATE) 60FPS CON RITAGLIO PULITO */
