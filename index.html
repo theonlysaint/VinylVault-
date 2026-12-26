@@ -464,7 +464,7 @@
   }
   .crate-stage {
     position: relative;
-    height: 356px;
+    height: 396px;
     border-radius: 15px;
     background: radial-gradient(circle at 50% 25%, #20144d 0%, #0a061b 82%);
     border: 1px solid var(--border-subtle);
@@ -477,8 +477,8 @@
     position: absolute;
     left: 50%;
     bottom: 62px;
-    width: 290px;
-    height: 244px;
+    width: 320px;
+    height: 274px;
     transform: translateX(-50%);
     background: linear-gradient(180deg, #0b061d 0%, #070413 100%);
     border: 1px solid rgba(139, 92, 246, 0.28);
@@ -501,9 +501,9 @@
     position: absolute;
     left: 50%;
     bottom: -8px;
-    width: 264px;
-    height: 264px;
-    margin-left: -132px;
+    width: 300px;
+    height: 300px;
+    margin-left: -150px;
     border-radius: 9px;
     overflow: hidden;
     background: #0d0724;
@@ -591,327 +591,6 @@
   .stage-nav-prev { left: 8px; }
   .stage-nav-next { right: 8px; }
 
-  /* VISTA SCAFFALE 3D (COSTINE + PROSPETTIVA) */
-  .shelf3d-stage {
-    position: relative;
-    height: 268px;
-    border-radius: 15px;
-    background: radial-gradient(circle at 50% 42%, #211450 0%, #090518 85%);
-    border: 1px solid var(--border-subtle);
-    overflow: hidden;
-    perspective: 1050px;
-    touch-action: pan-y;
-    user-select: none;
-    cursor: grab;
-  }
-  .shelf3d-stage:active { cursor: grabbing; }
-  .shelf3d-floor {
-    position: absolute;
-    left: 8%;
-    right: 8%;
-    bottom: 22px;
-    height: 10px;
-    border-radius: 99px;
-    background: radial-gradient(ellipse at center, rgba(168, 85, 247, 0.35) 0%, rgba(9, 5, 24, 0) 75%);
-    pointer-events: none;
-  }
-  .rec3d-item {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 176px;
-    height: 176px;
-    margin-left: -88px;
-    margin-top: -92px;
-    transform-style: preserve-3d;
-    will-change: transform, opacity;
-    cursor: pointer;
-  }
-  .rec3d-cover {
-    position: absolute;
-    inset: 0;
-    border-radius: 8px;
-    overflow: hidden;
-    background: #0d0724;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.72);
-  }
-  .rec3d-item.is-center .rec3d-cover {
-    border: 2px solid var(--amber);
-    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.85), 0 0 22px rgba(245, 158, 11, 0.24);
-  }
-  .rec3d-cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    pointer-events: none;
-  }
-  .rec3d-spine {
-    position: absolute;
-    top: 0;
-    left: -14px;
-    width: 15px;
-    height: 100%;
-    transform-origin: right center;
-    transform: rotateY(-90deg);
-    background: linear-gradient(180deg, #2a1a66 0%, #160e38 100%);
-    border: 1px solid rgba(139, 92, 246, 0.45);
-    border-radius: 3px 0 0 3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-  }
-  .rec3d-spine span {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    font-size: 8px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    color: #e2e8f0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-height: 158px;
-  }
-
-  /* PILA DI COSTINE ORIZZONTALI (SPINE STACK) */
-  .spines-stage {
-    position: relative;
-    padding: 12px 10px 14px 10px;
-    border-radius: 15px;
-    background: radial-gradient(circle at 50% 0%, #1d1247 0%, #090518 85%);
-    border: 1px solid var(--border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    perspective: 1100px;
-  }
-  .spine-row-wrap {
-    position: relative;
-    cursor: pointer;
-    border-radius: 7px;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
-    transform-origin: center center;
-  }
-  .spine-row-wrap:active {
-    transform: scale(0.985);
-  }
-  .spine-row-wrap.is-pulled {
-    transform: translateY(-2px) scale(1.015);
-    z-index: 20;
-    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.78), 0 0 16px rgba(245, 158, 11, 0.25);
-  }
-  .spine-bar {
-    height: 36px;
-    border-radius: 7px;
-    padding: 0 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-left: 4px solid var(--amber);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.45);
-    overflow: hidden;
-  }
-  .spine-row-wrap.is-pulled .spine-bar {
-    border-color: var(--amber-glow);
-  }
-  .spine-bar-main {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    flex: 1;
-  }
-  .spine-idx {
-    font-size: 9px;
-    font-weight: 800;
-    color: rgba(251, 191, 36, 0.85);
-    font-variant-numeric: tabular-nums;
-    flex-shrink: 0;
-  }
-  .spine-title {
-    font-size: 12px;
-    font-weight: 800;
-    color: #fff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    letter-spacing: 0.2px;
-  }
-  .spine-artist {
-    font-size: 10px;
-    font-weight: 700;
-    color: rgba(186, 230, 253, 0.9);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 38%;
-    flex-shrink: 0;
-  }
-  .spine-year {
-    font-size: 9px;
-    font-weight: 700;
-    color: rgba(203, 213, 225, 0.72);
-    flex-shrink: 0;
-  }
-  .spine-drawer {
-    display: none;
-    padding: 12px 10px 8px 10px;
-    background: rgba(10, 6, 27, 0.92);
-    border: 1px solid rgba(245, 158, 11, 0.45);
-    border-top: none;
-    border-radius: 0 0 9px 9px;
-    margin-top: -2px;
-    animation: spinePullOpen 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .spine-row-wrap.is-pulled .spine-drawer {
-    display: block;
-  }
-  @keyframes spinePullOpen {
-    from { opacity: 0; transform: rotateX(-16deg) translateY(-6px); }
-    to { opacity: 1; transform: rotateX(0deg) translateY(0); }
-  }
-
-  /* FLIP 3D COPERTINA FRONTE / RETRO */
-  .flip-card-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    margin: 4px auto 12px auto;
-  }
-  .flip-card-scene {
-    width: 248px;
-    height: 248px;
-    perspective: 1100px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .flip-card-scene.is-compact {
-    width: 210px;
-    height: 210px;
-  }
-  .flip-card-inner {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    transform-style: preserve-3d;
-    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .flip-card-scene.is-flipped .flip-card-inner {
-    transform: rotateY(180deg);
-  }
-  .flip-face {
-    position: absolute;
-    inset: 0;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 2px solid rgba(251, 191, 36, 0.58);
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.72);
-    background: #0d0724;
-  }
-  .flip-face-front img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    pointer-events: none;
-  }
-  .flip-face-front .flip-badge {
-    position: absolute;
-    right: 8px;
-    bottom: 8px;
-    background: rgba(9, 5, 24, 0.82);
-    border: 1px solid rgba(251, 191, 36, 0.65);
-    color: var(--amber-glow);
-    font-size: 9px;
-    font-weight: 800;
-    padding: 3px 7px;
-    border-radius: 999px;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-  }
-  .flip-face-back {
-    transform: rotateY(180deg);
-    background: linear-gradient(160deg, #1b1142 0%, #0b061d 100%);
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .flip-back-head {
-    border-bottom: 1px solid rgba(139, 92, 246, 0.35);
-    padding-bottom: 6px;
-    margin-bottom: 6px;
-  }
-  .flip-back-title {
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--amber-glow);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .flip-back-sub {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--blue-neon);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .flip-back-tracks {
-    flex: 1;
-    overflow-y: auto;
-    padding-right: 2px;
-    font-size: 10px;
-    line-height: 1.45;
-  }
-  .flip-back-track-row {
-    display: flex;
-    gap: 6px;
-    padding: 2px 0;
-    border-bottom: 1px dashed rgba(139, 92, 246, 0.16);
-    color: #e2e8f0;
-  }
-  .flip-back-track-row:last-child { border-bottom: none; }
-  .flip-back-pos {
-    color: var(--amber-glow);
-    font-weight: 800;
-    min-width: 20px;
-    flex-shrink: 0;
-  }
-  .flip-back-foot {
-    border-top: 1px solid rgba(139, 92, 246, 0.3);
-    padding-top: 5px;
-    margin-top: 5px;
-    font-size: 9px;
-    color: var(--text-muted);
-    display: flex;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .flip-action-row {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-  #shelfViewBar {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  #shelfViewBar .seg-btn {
-    font-size: 11px;
-    padding: 8px 3px;
-    gap: 3px;
-  }
-
   /* SCHEDA ATTIVA SOTTO CASSETTA / 3D */
   .active-vinyl-caption {
     margin-top: 10px;
@@ -961,9 +640,9 @@
     border-color: var(--amber);
   }
   .vinyl-cover {
-    width: 68px;
-    height: 68px;
-    border-radius: 10px;
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
     object-fit: cover;
     background: #0c0721;
     border: 1px solid var(--border-subtle);
@@ -1141,8 +820,8 @@
     transform: rotate(-10deg);
   }
   .lloyd-cover {
-    width: 175px;
-    height: 175px;
+    width: 220px;
+    height: 220px;
     border-radius: 14px;
     object-fit: cover;
     border: 2px solid var(--amber);
@@ -1427,11 +1106,9 @@
       <div id="subSectionsLegend" style="font-size:11px;color:var(--blue-neon);margin-bottom:10px;line-height:1.5;"></div>
 
       <!-- SELETTORE VISTA CUBO: LISTA / CASSETTA / 3D -->
-      <div class="seg-bar" id="shelfViewBar" style="margin-bottom:12px;">
+      <div class="seg-bar" id="shelfViewBar" style="margin-bottom:12px;grid-template-columns:repeat(2,1fr);">
         <button id="sv-list" class="seg-btn active" onclick="setShelfViewMode('list')">☰ Lista</button>
-        <button id="sv-spines" class="seg-btn" onclick="setShelfViewMode('spines')">≡ Costine</button>
         <button id="sv-crate" class="seg-btn" onclick="setShelfViewMode('crate')">▤ Cassetta</button>
-        <button id="sv-3d" class="seg-btn" onclick="setShelfViewMode('3d')">❖ 3D</button>
       </div>
 
       <div id="cubeVinylList"></div>
@@ -1923,7 +1600,7 @@
           state.settings = mergedSettings;
           if (!Array.isArray(state.vinyls)) state.vinyls = [];
           if (!Array.isArray(state.wishlist)) state.wishlist = [];
-          if (!['list', 'spines', 'crate', '3d'].includes(state.shelfViewMode)) state.shelfViewMode = 'list';
+          if (!['list', 'crate'].includes(state.shelfViewMode)) state.shelfViewMode = 'list';
         }
       } catch (e) {}
     }
@@ -2069,7 +1746,7 @@
 
   /* SCAFFALE KALLAX */
   function setShelfViewMode(mode) {
-    if (!['list', 'spines', 'crate', '3d'].includes(mode)) return;
+    if (!['list', 'crate'].includes(mode)) return;
     state.shelfViewMode = mode;
     persistState();
     renderCubeDetail();
@@ -2123,7 +1800,7 @@
     document.getElementById('subSectionsLegend').innerHTML =
       state.subNames.map((n, i) => `<strong>S${i+1}:</strong> ${esc(n)}`).join(' &nbsp;•&nbsp; ');
 
-    ['list', 'spines', 'crate', '3d'].forEach(m => {
+    ['list', 'crate'].forEach(m => {
       const btn = document.getElementById('sv-' + m);
       if (btn) btn.classList.toggle('active', state.shelfViewMode === m);
     });
@@ -2159,12 +1836,8 @@
     shelfAnim.vel = 0;
     shelfAnim.dragging = false;
 
-    if (state.shelfViewMode === 'spines') {
-      renderSpinesStackView(listEl, items);
-    } else if (state.shelfViewMode === 'crate') {
+    if (state.shelfViewMode === 'crate') {
       renderCrateView(listEl, items);
-    } else if (state.shelfViewMode === '3d') {
-      render3dShelfView(listEl, items);
     }
   }
 
@@ -2361,106 +2034,6 @@
     });
     window.addEventListener('mouseup', function () {
       if (shelfAnim.dragging && shelfAnim.mode === 'crate') onEnd();
-    });
-
-    startShelfAnimLoop();
-  }
-
-  /* VISTA 3D (COSTINE + PROSPETTIVA) 60FPS */
-  function render3dShelfView(container, items) {
-    container.innerHTML = `
-      <div class="crate-wrap">
-        <div class="shelf3d-stage" id="cube3dStage">
-          <div class="shelf3d-floor"></div>
-          ${items.map((v, i) => `
-            <div class="rec3d-item" data-idx="${i}">
-              <div class="rec3d-spine"><span>${esc(v.artist)} • ${esc(v.title)}</span></div>
-              <div class="rec3d-cover">
-                <img src="${v.cover || defaultCover()}" alt="${esc(v.title)}">
-              </div>
-            </div>
-          `).join('')}
-          <button class="stage-nav-btn stage-nav-prev" type="button" onclick="stepShelfAnim(-1)" aria-label="Precedente">‹</button>
-          <button class="stage-nav-btn stage-nav-next" type="button" onclick="stepShelfAnim(1)" aria-label="Successivo">›</button>
-        </div>
-        <div class="active-vinyl-caption" id="shelfActiveCaption"></div>
-      </div>
-    `;
-
-    const stage = document.getElementById('cube3dStage');
-    let startX = 0;
-    let lastX = 0;
-    let moved = false;
-    let lastT = 0;
-    let clickedIdx = -1;
-
-    function onStart(clientX, targetEl) {
-      shelfAnim.dragging = true;
-      startX = clientX;
-      lastX = clientX;
-      lastT = performance.now();
-      moved = false;
-      shelfAnim.vel = 0;
-      const recEl = targetEl ? targetEl.closest('.rec3d-item') : null;
-      clickedIdx = recEl ? Number(recEl.getAttribute('data-idx')) : -1;
-    }
-
-    function onMove(clientX) {
-      if (!shelfAnim.dragging) return;
-      const dx = clientX - lastX;
-      const now = performance.now();
-      const dt = Math.max(8, now - lastT);
-      if (Math.abs(clientX - startX) > 6) moved = true;
-
-      const deltaPos = -dx / 115;
-      let nextPos = shelfAnim.pos + deltaPos;
-      const maxIdx = items.length - 1;
-      if (nextPos < 0) nextPos = nextPos * 0.35;
-      if (nextPos > maxIdx) nextPos = maxIdx + (nextPos - maxIdx) * 0.35;
-
-      shelfAnim.pos = nextPos;
-      shelfAnim.vel = (deltaPos / dt) * 16;
-      lastX = clientX;
-      lastT = now;
-    }
-
-    function onEnd() {
-      if (!shelfAnim.dragging) return;
-      shelfAnim.dragging = false;
-      const maxIdx = items.length - 1;
-      if (!moved) {
-        const currentIdx = Math.max(0, Math.min(maxIdx, Math.round(shelfAnim.pos)));
-        if (clickedIdx >= 0 && clickedIdx !== currentIdx) {
-          shelfAnim.target = clickedIdx;
-        } else {
-          const active = items[currentIdx];
-          if (active) openVinylDetail(active.id);
-        }
-        return;
-      }
-      const projected = shelfAnim.pos + shelfAnim.vel * 5;
-      shelfAnim.target = Math.max(0, Math.min(maxIdx, Math.round(projected)));
-    }
-
-    stage.addEventListener('touchstart', function (e) {
-      if (e.target.closest('button')) return;
-      if (e.touches && e.touches.length === 1) onStart(e.touches[0].clientX, e.target);
-    }, { passive: true });
-    stage.addEventListener('touchmove', function (e) {
-      if (!shelfAnim.dragging) return;
-      if (e.touches && e.touches.length === 1) onMove(e.touches[0].clientX);
-    }, { passive: true });
-    stage.addEventListener('touchend', onEnd, { passive: true });
-
-    stage.addEventListener('mousedown', function (e) {
-      if (e.target.closest('button')) return;
-      onStart(e.clientX, e.target);
-    });
-    window.addEventListener('mousemove', function (e) {
-      if (shelfAnim.dragging && shelfAnim.mode === '3d') onMove(e.clientX);
-    });
-    window.addEventListener('mouseup', function () {
-      if (shelfAnim.dragging && shelfAnim.mode === '3d') onEnd();
     });
 
     startShelfAnimLoop();
@@ -2769,8 +2342,6 @@
             const currentCount = document.getElementById('detailTracklistCount');
             if (currentCount) currentCount.textContent = `(${v.tracklist.length})`;
             if (currentBox) currentBox.innerHTML = renderDetailTracklistHtml(v.tracklist);
-            const backTracksEl = document.getElementById('detailBackFlipTracks');
-            if (backTracksEl) backTracksEl.innerHTML = buildFlipBackTracksHtml(v.tracklist);
             return;
           }
         }
@@ -2799,37 +2370,16 @@
 
     const body = document.getElementById('detailModalBody');
     body.innerHTML = `
-      <div class="flip-card-wrap">
-        <div class="flip-card-scene" id="detailFlipScene" onclick="toggleCoverFlip(this, event)">
-          <div class="flip-card-inner">
-            <div class="flip-face flip-face-front">
-              <img src="${v.cover || defaultCover()}" alt="${esc(v.title)}">
-              <span class="flip-badge">↻ Tocca per retro</span>
-            </div>
-            <div class="flip-face flip-face-back">
-              <div class="flip-back-head">
-                <div class="flip-back-title">${esc(v.title)}</div>
-                <div class="flip-back-sub">${esc(v.artist)} ${v.year ? '• ' + esc(v.year) : ''}</div>
-              </div>
-              <div class="flip-back-tracks" id="detailBackFlipTracks">
-                ${buildFlipBackTracksHtml(cachedTracks)}
-              </div>
-              <div class="flip-back-foot">
-                <span>${esc(v.label || 'Vinile')}</span>
-                <span>Cubo ${esc(v.cube)} • S${v.sub || 1}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div style="text-align:center;">
-          <div style="font-size:17px;font-weight:800;color:#fff;line-height:1.25;">${esc(v.title)}</div>
-          <div style="font-size:14px;font-weight:700;color:var(--blue-neon);margin-top:2px;">${esc(v.artist)}</div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px;text-align:center;">
+        <img class="vinyl-cover" style="width:180px;height:180px;border-radius:14px;border:2px solid var(--amber);box-shadow:0 12px 28px rgba(0,0,0,0.65);" src="${v.cover || defaultCover()}" alt="${esc(v.title)}">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:#fff;line-height:1.25;">${esc(v.title)}</div>
+          <div style="font-size:14px;font-weight:700;color:var(--blue-neon);margin-top:3px;">${esc(v.artist)}</div>
           <div class="badge-row" style="justify-content:center;margin-top:6px;">
             ${v.year ? `<span class="badge">${esc(v.year)}</span>` : ''}
             ${v.genre ? `<span class="badge badge-blue">${esc(v.genre)}</span>` : ''}
           </div>
         </div>
-        <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:11px;border-color:var(--amber);color:var(--amber-glow);" onclick="toggleCoverFlip(document.getElementById('detailFlipScene'), event)">↻ Gira Copertina (Fronte / Retro)</button>
       </div>
 
       <div style="display:flex;gap:8px;margin-bottom:12px;">
