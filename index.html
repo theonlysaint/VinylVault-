@@ -1247,6 +1247,8 @@
         </div>
       </div>
 
+      <div id="placementSuggestionBox" style="display:none;background:rgba(56,189,248,0.12);border:1px solid var(--blue-neon);border-radius:11px;padding:8px 12px;margin:-2px 0 12px 0;font-size:12px;font-weight:700;color:var(--blue-neon);"></div>
+
       <div id="addTracklistWrap" style="display:none;background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:12px;padding:10px 12px;margin-bottom:12px;">
         <div class="label" style="margin-bottom:6px;">Tracce dell'Album <span id="addTracklistCount"></span></div>
         <div id="addTracklistBox" style="max-height:200px;overflow-y:auto;"></div>
@@ -1434,6 +1436,9 @@
     <label class="label">Token Personale Discogs</label>
     <input type="text" id="setDiscogsToken" placeholder="XSiVCBoirlkKyeakEqUsPeyLbgcSvAoiEklLZAZQ">
 
+    <label class="label">Username Discogs (Sincronizzazione Wantlist)</label>
+    <input type="text" id="setDiscogsUsername" placeholder="Es. nome_utente_discogs (auto-rilevato se vuoto)">
+
     <label class="label">ACRCloud Host (Audio Fingerprinting)</label>
     <input type="text" id="setAcrHost" placeholder="identify-eu-west-1.acrcloud.com">
 
@@ -1470,6 +1475,15 @@
     <div style="border-top:1px solid var(--border-subtle);padding-top:12px;margin-bottom:12px;">
       <div class="label">Salva App su Android</div>
       <button class="btn btn-amber" onclick="downloadSelfHtml()">Scarica App (.html)</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border-subtle);padding-top:12px;margin-bottom:12px;">
+      <div class="label">Sincronizzazione Massiva Discogs (Collezione + Wantlist)</div>
+      <div class="row-2" style="margin-bottom:6px;">
+        <button type="button" class="btn btn-outline" id="btnDiscogsExportAll" style="border-color:var(--blue-neon);color:var(--blue-neon);" onclick="exportAllToDiscogs()">Esporta tutto su Discogs</button>
+        <button type="button" class="btn btn-outline" id="btnDiscogsImportAll" style="border-color:var(--emerald);color:#6ee7b7;" onclick="importAllFromDiscogs()">Importa da Discogs</button>
+      </div>
+      <div id="discogsSyncStatus" style="font-size:11px;color:var(--text-muted);line-height:1.4;">Allinea in blocco tutti i dischi dello Scaffale e della Wishlist con il tuo account Discogs.</div>
     </div>
 
     <div style="border-top:1px solid var(--border-subtle);padding-top:12px;">
@@ -1527,6 +1541,7 @@
     settings: {
       geminiKey: DEFAULT_GEMINI_KEY,
       discogsToken: DEFAULT_DISCOGS_TOKEN,
+      discogsUsername: '',
       acrHost: 'identify-eu-west-1.acrcloud.com',
       acrAccessKey: 'e898c48d98e7a6cf62c0e9344d432f2e',
       acrSecretKey: 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw',
@@ -1578,6 +1593,7 @@
           const mergedSettings = Object.assign({
             geminiKey: DEFAULT_GEMINI_KEY,
             discogsToken: DEFAULT_DISCOGS_TOKEN,
+            discogsUsername: '',
             acrHost: 'identify-eu-west-1.acrcloud.com',
             acrAccessKey: 'e898c48d98e7a6cf62c0e9344d432f2e',
             acrSecretKey: 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw',
@@ -2528,18 +2544,22 @@
   }
 
   function deleteVinyl(id) {
+    const removed = state.vinyls.find(v => v.id === id);
     state.vinyls = state.vinyls.filter(v => v.id !== id);
     persistState();
     renderCollection();
     renderShelf();
     showToast('Vinile rimosso dallo scaffale');
+    if (removed) syncDiscogsCollectionRemove(removed);
   }
 
   function deleteWish(id) {
+    const removed = state.wishlist.find(w => w.id === id);
     state.wishlist = state.wishlist.filter(w => w.id !== id);
     persistState();
     renderCollection();
     showToast('Rimosso dalla Wishlist');
+    if (removed) syncDiscogsWantlistRemove(removed);
   }
 
   /* SCHEDA DETTAGLIO ALBUM IN WISHLIST (CON TRACKLIST & YOUTUBE MUSIC) */
@@ -2664,8 +2684,9 @@
     if (idx === -1) return;
     const item = state.wishlist[idx];
     state.wishlist.splice(idx, 1);
+    syncDiscogsWantlistRemove(item);
     const cubes = getCubeCodes();
-    state.vinyls.unshift({
+    const promotedVinyl = {
       id: 'v_' + Date.now(),
       artist: item.artist,
       title: item.title,
@@ -2678,8 +2699,10 @@
       cover: item.cover || '',
       releaseId: item.releaseId || '',
       tracklist: Array.isArray(item.tracklist) ? item.tracklist : null
-    });
+    };
+    state.vinyls.unshift(promotedVinyl);
     persistState();
+    syncDiscogsCollectionAdd(promotedVinyl);
     setCollectionMode('shelf');
     showToast('Spostato nello Scaffale (Cubo A1)!');
   }
@@ -2864,6 +2887,7 @@
       document.getElementById('fTitle').value = title;
       document.getElementById('fYear').value = r.year || '';
       document.getElementById('fGenre').value = genre;
+      suggestCubeAndSubByGenre(genre);
       document.getElementById('fLabel').value = `${(r.label || [])[0] || ''} ${r.catno || ''}`.trim();
       document.getElementById('fReleaseId').value = r.id || '';
       if (cover && !cover.includes('spacer.gif')) {
@@ -2940,7 +2964,7 @@
       showToast('Inserisci almeno Artista e Titolo');
       return;
     }
-    state.wishlist.unshift({
+    const newWish = {
       id: 'w_' + Date.now(),
       artist,
       title,
@@ -2951,8 +2975,10 @@
       notes: document.getElementById('wNotes').value,
       cover: document.getElementById('wCover').value,
       releaseId: document.getElementById('wReleaseId').value
-    });
+    };
+    state.wishlist.unshift(newWish);
     persistState();
+    syncDiscogsWantlistAdd(newWish);
     closeModal('wishModal');
     document.getElementById('searchColInput').value = '';
     switchTab('collection');
@@ -2961,6 +2987,65 @@
   }
 
   /* FORM AGGIUNGI VINILE */
+  function suggestCubeAndSubByGenre(genreStr) {
+    const raw = String(genreStr || '').trim().toLowerCase();
+    const box = document.getElementById('placementSuggestionBox');
+    if (!raw) {
+      if (box) box.style.display = 'none';
+      return null;
+    }
+
+    // 1. Match genre against configured subNames (S1..S5)
+    let matchedSub = -1;
+    const tokens = raw.split(/[\/,;&|\-]+/).map(t => t.trim()).filter(Boolean);
+    for (let i = 0; i < state.subNames.length; i++) {
+      const sn = String(state.subNames[i] || '').toLowerCase();
+      const snTokens = sn.split(/[\/,;&|\-]+/).map(t => t.trim()).filter(Boolean);
+      if (tokens.some(t => sn.includes(t)) || snTokens.some(st => st.length >= 3 && raw.includes(st))) {
+        matchedSub = i + 1;
+        break;
+      }
+    }
+    if (matchedSub === -1) {
+      if (raw.includes('rock') || raw.includes('metal') || raw.includes('punk') || raw.includes('prog') || raw.includes('grunge')) matchedSub = 1;
+      else if (raw.includes('jazz') || raw.includes('blues') || raw.includes('soul')) matchedSub = 2;
+      else if (raw.includes('pop') || raw.includes('cantautor') || raw.includes('indie')) matchedSub = 3;
+      else if (raw.includes('electr') || raw.includes('funk') || raw.includes('disco') || raw.includes('dance') || raw.includes('hip hop') || raw.includes('rap')) matchedSub = 4;
+      else matchedSub = 5;
+    }
+    if (matchedSub > state.subNames.length) matchedSub = state.subNames.length;
+
+    // 2. Find cube with most vinyls of that subsection (with available capacity)
+    const cubes = getCubeCodes();
+    const cap = Number(state.settings.cubeCapacity) || 60;
+    let bestCube = cubes[0] || 'A1';
+    let bestScore = -1;
+    let bestHasSpace = false;
+
+    for (const c of cubes) {
+      const cubeItems = state.vinyls.filter(v => v.cube === c);
+      const hasSpace = cubeItems.length < cap;
+      const subCount = cubeItems.filter(v => Number(v.sub) === matchedSub).length;
+      if ((hasSpace && !bestHasSpace) || (hasSpace === bestHasSpace && subCount > bestScore)) {
+        bestCube = c;
+        bestScore = subCount;
+        bestHasSpace = hasSpace;
+      }
+    }
+
+    const cubeSel = document.getElementById('fCube');
+    const subSel = document.getElementById('fSub');
+    if (cubeSel) cubeSel.value = bestCube;
+    if (subSel) subSel.value = String(matchedSub);
+
+    const subLabel = state.subNames[matchedSub - 1] || '';
+    if (box) {
+      box.innerHTML = `Consigliato: <strong>Cubo ${esc(bestCube)} • S${matchedSub}</strong>${subLabel ? ` (${esc(subLabel)})` : ''}`;
+      box.style.display = 'block';
+    }
+    return { cube: bestCube, sub: matchedSub };
+  }
+
   function populateFormSelectors() {
     const cubeSel = document.getElementById('fCube');
     cubeSel.innerHTML = getCubeCodes().map(c => `<option value="${c}">Cubo ${c}</option>`).join('');
@@ -3012,7 +3097,7 @@ Vuoi aggiungerlo comunque?`
         return;
       }
     }
-    state.vinyls.unshift({
+    const newVinyl = {
       id: 'v_' + Date.now(),
       artist,
       title,
@@ -3025,8 +3110,10 @@ Vuoi aggiungerlo comunque?`
       cover: document.getElementById('fCoverData').value,
       releaseId: document.getElementById('fReleaseId').value,
       tracklist: Array.isArray(window._addFormTracklist) ? window._addFormTracklist : null
-    });
+    };
+    state.vinyls.unshift(newVinyl);
     persistState();
+    syncDiscogsCollectionAdd(newVinyl);
     resetAddForm();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (document.getElementById('seg-ai').classList.contains('active')) {
@@ -3042,7 +3129,7 @@ Vuoi aggiungerlo comunque?`
       showToast('Inserisci Artista e Titolo');
       return;
     }
-    state.wishlist.unshift({
+    const newWish = {
       id: 'w_' + Date.now(),
       artist,
       title,
@@ -3054,8 +3141,10 @@ Vuoi aggiungerlo comunque?`
       cover: document.getElementById('fCoverData').value,
       releaseId: document.getElementById('fReleaseId').value,
       tracklist: Array.isArray(window._addFormTracklist) ? window._addFormTracklist : null
-    });
+    };
+    state.wishlist.unshift(newWish);
     persistState();
+    syncDiscogsWantlistAdd(newWish);
     resetAddForm();
     document.getElementById('searchColInput').value = '';
     switchTab('collection');
@@ -3078,6 +3167,8 @@ Vuoi aggiungerlo comunque?`
     const tlBox = document.getElementById('addTracklistBox');
     if (tlWrap) tlWrap.style.display = 'none';
     if (tlBox) tlBox.innerHTML = '';
+    const sugBox = document.getElementById('placementSuggestionBox');
+    if (sugBox) sugBox.style.display = 'none';
   }
 
   /* SCELTA COPERTINA ALTERNATIVA PRIMA DI SALVARE NELLO SCAFFALE */
@@ -3323,7 +3414,10 @@ Vuoi aggiungerlo comunque?`
           if (info.artist) document.getElementById('fArtist').value = info.artist;
           if (info.title) document.getElementById('fTitle').value = info.title;
           if (info.year) document.getElementById('fYear').value = info.year;
-          if (info.genre) document.getElementById('fGenre').value = info.genre;
+          if (info.genre) {
+            document.getElementById('fGenre').value = info.genre;
+            suggestCubeAndSubByGenre(info.genre);
+          }
           if (info.label) document.getElementById('fLabel').value = info.label;
 
           if (info.artist || info.title) {
@@ -3481,12 +3575,14 @@ Vuoi aggiungerlo comunque?`
   }
 
   function deleteDuplicateVinyl(id) {
+    const removed = state.vinyls.find(v => v.id === id);
     state.vinyls = state.vinyls.filter(v => v.id !== id);
     persistState();
     renderCollection();
     renderShelf();
     openDuplicatesCheck();
     showToast('Copia rimossa dallo scaffale');
+    if (removed) syncDiscogsCollectionRemove(removed);
   }
 
   /* ANALISI GENERI */
@@ -4539,7 +4635,7 @@ Vuoi aggiungerlo comunque?`
       return;
     }
 
-    state.wishlist.unshift({
+    const newWish = {
       id: 'w_' + Date.now(),
       artist: song.artist,
       title: song.album,
@@ -4550,8 +4646,10 @@ Vuoi aggiungerlo comunque?`
       notes: `Scoperto da brano: "${song.title}"`,
       cover: alb?.cover || '',
       releaseId: alb?.releaseId || ''
-    });
+    };
+    state.wishlist.unshift(newWish);
     persistState();
+    syncDiscogsWantlistAdd(newWish);
     showToast('Album aggiunto alla Wishlist Mercatini!');
   }
 
@@ -4559,6 +4657,7 @@ Vuoi aggiungerlo comunque?`
   function openSettings() {
     document.getElementById('setGeminiKey').value = state.settings.geminiKey || '';
     document.getElementById('setDiscogsToken').value = state.settings.discogsToken || DEFAULT_DISCOGS_TOKEN;
+    document.getElementById('setDiscogsUsername').value = state.settings.discogsUsername || '';
     document.getElementById('setAcrHost').value = state.settings.acrHost || 'identify-eu-west-1.acrcloud.com';
     document.getElementById('setAcrAccessKey').value = state.settings.acrAccessKey || 'e898c48d98e7a6cf62c0e9344d432f2e';
     document.getElementById('setAcrSecretKey').value = state.settings.acrSecretKey || 'mRN9nHP5Zz0T3AuKpJ2Hbo7PwPJYSDYdO10KK9cw';
@@ -4572,6 +4671,7 @@ Vuoi aggiungerlo comunque?`
   function saveSettings() {
     state.settings.geminiKey = document.getElementById('setGeminiKey').value.trim();
     state.settings.discogsToken = document.getElementById('setDiscogsToken').value.trim() || DEFAULT_DISCOGS_TOKEN;
+    state.settings.discogsUsername = document.getElementById('setDiscogsUsername').value.trim();
     state.settings.acrHost = document.getElementById('setAcrHost').value.trim();
     state.settings.acrAccessKey = document.getElementById('setAcrAccessKey').value.trim();
     state.settings.acrSecretKey = document.getElementById('setAcrSecretKey').value.trim();
@@ -4698,6 +4798,403 @@ Vuoi aggiungerlo comunque?`
     if (!v) return;
     const url = resolveYoutubeUrl(v.cast_video_id, v.artist, v.title);
     sendCastWebhook(url, { artist: v.artist, title: v.title }, true);
+  }
+
+  /* SINCRONIZZAZIONE AUTOMATICA WISHLIST <-> DISCOGS WANTLIST */
+  async function getDiscogsUsername() {
+    const saved = (state.settings.discogsUsername || '').trim();
+    if (saved) return saved;
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token) return '';
+    try {
+      const res = await fetch(`https://api.discogs.com/oauth/identity?token=${encodeURIComponent(token)}`, {
+        headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+      });
+      if (!res.ok) return '';
+      const data = await res.json();
+      if (data && data.username) {
+        state.settings.discogsUsername = data.username;
+        persistState();
+        return data.username;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  async function resolveDiscogsReleaseIdForWish(item) {
+    if (item && item.releaseId) return String(item.releaseId).trim();
+    const token = (state.settings.discogsToken || '').trim();
+    const q = `${item?.artist || ''} ${item?.title || ''}`.trim();
+    if (!q || !token) return '';
+    try {
+      const url = `https://api.discogs.com/database/search?q=${encodeURIComponent(q)}&type=release&format=Vinyl&per_page=5&token=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' } });
+      if (!res.ok) return '';
+      const data = await res.json();
+      const best = (data.results || []).find(isVinylOnly) || (data.results || [])[0];
+      if (best && best.id) {
+        item.releaseId = best.id;
+        persistState();
+        return String(best.id);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  async function syncDiscogsWantlistAdd(item) {
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token) return;
+    const username = await getDiscogsUsername();
+    if (!username) {
+      showToast('Wishlist salvata localmente (imposta Username Discogs per sync)');
+      return;
+    }
+    const releaseId = await resolveDiscogsReleaseIdForWish(item);
+    if (!releaseId) return;
+
+    const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/wants/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(token)}`;
+    try {
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'VinylVaultDJLloyd/1.0'
+        },
+        body: JSON.stringify({ notes: item.notes || 'Aggiunto da VinylVault' })
+      });
+      if (res.ok || res.status === 201) {
+        showToast('Sincronizzato con Wantlist Discogs ✓');
+      } else {
+        showToast(`Errore sync Discogs (HTTP ${res.status})`);
+      }
+    } catch (e) {
+      showToast('Errore rete durante sync Wantlist Discogs');
+    }
+  }
+
+  async function syncDiscogsWantlistRemove(item) {
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token || !item) return;
+    const username = await getDiscogsUsername();
+    if (!username) return;
+    const releaseId = await resolveDiscogsReleaseIdForWish(item);
+    if (!releaseId) return;
+
+    const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/wants/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(token)}`;
+    try {
+      const res = await fetch(url, {
+        method: 'DELETE',
+        headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+      });
+      if (res.ok || res.status === 204 || res.status === 404) {
+        showToast('Rimosso anche dalla Wantlist Discogs ✓');
+      } else {
+        showToast(`Errore rimozione Discogs (HTTP ${res.status})`);
+      }
+    } catch (e) {
+      showToast('Errore rete durante rimozione da Discogs');
+    }
+  }
+
+  /* SINCRONIZZAZIONE AUTOMATICA COLLEZIONE <-> DISCOGS COLLECTION (Folder 1 = Uncategorized) */
+  async function syncDiscogsCollectionAdd(item) {
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token || !item) return;
+    const username = await getDiscogsUsername();
+    if (!username) {
+      showToast('Disco salvato localmente (imposta Username Discogs per sync)');
+      return;
+    }
+    const releaseId = await resolveDiscogsReleaseIdForWish(item);
+    if (!releaseId) return;
+
+    const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/1/releases/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(token)}`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'VinylVaultDJLloyd/1.0'
+        }
+      });
+      if (res.ok || res.status === 201) {
+        const data = await res.json().catch(() => ({}));
+        if (data && data.instance_id) {
+          item.discogsInstanceId = data.instance_id;
+          persistState();
+        }
+        showToast('Sincronizzato con Collezione Discogs ✓');
+      } else {
+        showToast(`Errore sync Collezione Discogs (HTTP ${res.status})`);
+      }
+    } catch (e) {
+      showToast('Errore rete durante sync Collezione Discogs');
+    }
+  }
+
+  async function syncDiscogsCollectionRemove(item) {
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token || !item) return;
+    const username = await getDiscogsUsername();
+    if (!username) return;
+    const releaseId = await resolveDiscogsReleaseIdForWish(item);
+    if (!releaseId) return;
+
+    let instanceId = item.discogsInstanceId || '';
+    try {
+      if (!instanceId) {
+        const listUrl = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/releases/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(token)}`;
+        const listRes = await fetch(listUrl, { headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' } });
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const first = (listData.releases || [])[0];
+          if (first && first.instance_id) instanceId = first.instance_id;
+        }
+      }
+      if (!instanceId) return;
+
+      const delUrl = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/1/releases/${encodeURIComponent(releaseId)}/instances/${encodeURIComponent(instanceId)}?token=${encodeURIComponent(token)}`;
+      const res = await fetch(delUrl, {
+        method: 'DELETE',
+        headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' }
+      });
+      if (res.ok || res.status === 204 || res.status === 404) {
+        showToast('Rimosso anche dalla Collezione Discogs ✓');
+      } else {
+        showToast(`Errore rimozione Collezione Discogs (HTTP ${res.status})`);
+      }
+    } catch (e) {
+      showToast('Errore rete durante rimozione da Collezione Discogs');
+    }
+  }
+
+  /* SINCRONIZZAZIONE MASSIVA MANUALE (IMPOSTAZIONI) */
+  function setDiscogsSyncStatus(msg, color) {
+    const el = document.getElementById('discogsSyncStatus');
+    if (el) {
+      el.textContent = msg;
+      el.style.color = color || 'var(--text-muted)';
+    }
+  }
+
+  function sleepMs(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async function exportAllToDiscogs() {
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token) {
+      setDiscogsSyncStatus('Inserisci prima il Token Personale Discogs.', 'var(--rose)');
+      showToast('Token Discogs mancante');
+      return;
+    }
+    const username = await getDiscogsUsername();
+    if (!username) {
+      setDiscogsSyncStatus('Impossibile rilevare lo Username Discogs. Inseriscilo manualmente qui sopra e salva.', 'var(--rose)');
+      showToast('Username Discogs mancante');
+      return;
+    }
+
+    const btnExp = document.getElementById('btnDiscogsExportAll');
+    const btnImp = document.getElementById('btnDiscogsImportAll');
+    if (btnExp) btnExp.disabled = true;
+    if (btnImp) btnImp.disabled = true;
+
+    let colSent = 0;
+    let wishSent = 0;
+    let skipped = 0;
+
+    try {
+      const totalCol = state.vinyls.length;
+      for (let i = 0; i < totalCol; i++) {
+        const v = state.vinyls[i];
+        setDiscogsSyncStatus(`Esporto Collezione (${i + 1}/${totalCol}): ${v.artist} - ${v.title}...`, 'var(--blue-neon)');
+        const releaseId = await resolveDiscogsReleaseIdForWish(v);
+        if (!releaseId) {
+          skipped++;
+          continue;
+        }
+        const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/1/releases/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(token)}`;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'VinylVaultDJLloyd/1.0'
+            }
+          });
+          if (res.ok || res.status === 201) {
+            const data = await res.json().catch(() => ({}));
+            if (data && data.instance_id) v.discogsInstanceId = data.instance_id;
+            colSent++;
+          } else {
+            skipped++;
+          }
+        } catch (e) {
+          skipped++;
+        }
+        await sleepMs(1050);
+      }
+
+      const totalWish = state.wishlist.length;
+      for (let i = 0; i < totalWish; i++) {
+        const w = state.wishlist[i];
+        setDiscogsSyncStatus(`Esporto Wishlist (${i + 1}/${totalWish}): ${w.artist} - ${w.title}...`, 'var(--amber-glow)');
+        const releaseId = await resolveDiscogsReleaseIdForWish(w);
+        if (!releaseId) {
+          skipped++;
+          continue;
+        }
+        const url = `https://api.discogs.com/users/${encodeURIComponent(username)}/wants/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(token)}`;
+        try {
+          const res = await fetch(url, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'VinylVaultDJLloyd/1.0'
+            },
+            body: JSON.stringify({ notes: w.notes || 'Aggiunto da VinylVault' })
+          });
+          if (res.ok || res.status === 201) wishSent++;
+          else skipped++;
+        } catch (e) {
+          skipped++;
+        }
+        await sleepMs(1050);
+      }
+
+      persistState();
+      const summary = `Esportazione completata: ${colSent} in Collezione, ${wishSent} in Wantlist${skipped ? ` (${skipped} saltati)` : ''}.`;
+      setDiscogsSyncStatus(summary, '#6ee7b7');
+      showToast('Esportazione su Discogs completata ✓');
+    } finally {
+      if (btnExp) btnExp.disabled = false;
+      if (btnImp) btnImp.disabled = false;
+    }
+  }
+
+  async function importAllFromDiscogs() {
+    const token = (state.settings.discogsToken || '').trim();
+    if (!token) {
+      setDiscogsSyncStatus('Inserisci prima il Token Personale Discogs.', 'var(--rose)');
+      showToast('Token Discogs mancante');
+      return;
+    }
+    const username = await getDiscogsUsername();
+    if (!username) {
+      setDiscogsSyncStatus('Impossibile rilevare lo Username Discogs. Inseriscilo manualmente qui sopra e salva.', 'var(--rose)');
+      showToast('Username Discogs mancante');
+      return;
+    }
+
+    const btnExp = document.getElementById('btnDiscogsExportAll');
+    const btnImp = document.getElementById('btnDiscogsImportAll');
+    if (btnExp) btnExp.disabled = true;
+    if (btnImp) btnImp.disabled = true;
+
+    let colAdded = 0;
+    let wishAdded = 0;
+    const cubes = getCubeCodes();
+    const defaultCube = cubes[0] || 'A1';
+
+    try {
+      setDiscogsSyncStatus('Importo Collezione da Discogs...', 'var(--blue-neon)');
+      let page = 1;
+      let pages = 1;
+      while (page <= pages && page <= 10) {
+        const colUrl = `https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/0/releases?per_page=100&page=${page}&token=${encodeURIComponent(token)}`;
+        const res = await fetch(colUrl, { headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' } });
+        if (!res.ok) break;
+        const data = await res.json();
+        pages = data.pagination?.pages || 1;
+        const list = data.releases || [];
+        for (const entry of list) {
+          const info = entry.basic_information || {};
+          const relId = String(info.id || entry.id || '');
+          const artist = Array.isArray(info.artists) && info.artists.length ? (info.artists[0].name || '').replace(/\s*\(\d+\)$/, '') : '';
+          const title = info.title || '';
+          if (!title) continue;
+
+          const exists = state.vinyls.some(v =>
+            (relId && String(v.releaseId || '') === relId) ||
+            normalizeAlbumKey(v.artist, v.title) === normalizeAlbumKey(artist, title)
+          );
+          if (exists) continue;
+
+          state.vinyls.unshift({
+            id: 'v_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+            artist,
+            title,
+            year: info.year ? String(info.year) : '',
+            genre: Array.isArray(info.genres) ? info.genres.join(' / ') : 'Rock',
+            label: Array.isArray(info.labels) && info.labels.length ? `${info.labels[0].name || ''} ${info.labels[0].catno || ''}`.trim() : '',
+            price: '',
+            cube: defaultCube,
+            sub: 1,
+            cover: (info.cover_image && !info.cover_image.includes('spacer.gif')) ? info.cover_image : (info.thumb || ''),
+            releaseId: relId,
+            discogsInstanceId: entry.instance_id || '',
+            tracklist: null
+          });
+          colAdded++;
+        }
+        page++;
+      }
+
+      setDiscogsSyncStatus('Importo Wantlist da Discogs...', 'var(--amber-glow)');
+      page = 1;
+      pages = 1;
+      while (page <= pages && page <= 10) {
+        const wantUrl = `https://api.discogs.com/users/${encodeURIComponent(username)}/wants?per_page=100&page=${page}&token=${encodeURIComponent(token)}`;
+        const res = await fetch(wantUrl, { headers: { 'User-Agent': 'VinylVaultDJLloyd/1.0' } });
+        if (!res.ok) break;
+        const data = await res.json();
+        pages = data.pagination?.pages || 1;
+        const list = data.wants || [];
+        for (const entry of list) {
+          const info = entry.basic_information || {};
+          const relId = String(info.id || entry.id || '');
+          const artist = Array.isArray(info.artists) && info.artists.length ? (info.artists[0].name || '').replace(/\s*\(\d+\)$/, '') : '';
+          const title = info.title || '';
+          if (!title) continue;
+
+          const exists = state.wishlist.some(w =>
+            (relId && String(w.releaseId || '') === relId) ||
+            normalizeAlbumKey(w.artist, w.title) === normalizeAlbumKey(artist, title)
+          );
+          if (exists) continue;
+
+          state.wishlist.unshift({
+            id: 'w_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+            artist,
+            title,
+            targetPrice: '',
+            amazonPrice: '',
+            priority: 'normale',
+            genreYear: `${Array.isArray(info.genres) ? info.genres.join(' / ') : ''} ${info.year || ''}`.trim(),
+            notes: entry.notes || '',
+            cover: (info.cover_image && !info.cover_image.includes('spacer.gif')) ? info.cover_image : (info.thumb || ''),
+            releaseId: relId,
+            tracklist: null
+          });
+          wishAdded++;
+        }
+        page++;
+      }
+
+      persistState();
+      renderShelf();
+      renderCollection();
+      const summary = `Importazione completata: +${colAdded} dischi in Scaffale, +${wishAdded} in Wishlist.`;
+      setDiscogsSyncStatus(summary, '#6ee7b7');
+      showToast('Importazione da Discogs completata ✓');
+    } catch (e) {
+      setDiscogsSyncStatus('Errore durante l\'importazione da Discogs (verifica connessione/token).', 'var(--rose)');
+      showToast('Errore importazione Discogs');
+    } finally {
+      if (btnExp) btnExp.disabled = false;
+      if (btnImp) btnImp.disabled = false;
+    }
   }
 
   /* INIT */
