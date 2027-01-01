@@ -1070,13 +1070,6 @@
     </div>
   </div>
   <div class="header-right">
-    <button type="button" class="cast-toggle-btn" id="btnCastToggle" onclick="toggleCastTardis()" title="Cast su T.A.R.D.I.S.">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/>
-        <line x1="2" y1="20" x2="2.01" y2="20"/>
-      </svg>
-      <span>T.A.R.D.I.S.</span>
-    </button>
     <div class="stat-pill" id="headerStats">0 dischi • € 0</div>
     <button class="icon-btn" onclick="openSettings()" aria-label="Impostazioni">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1092,10 +1085,7 @@
   <section id="tab-shelf" class="tab-view active">
     <h2>
       <span>Scaffale</span>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button class="btn btn-outline" style="padding:6px 10px;font-size:12px;border-color:var(--amber);color:var(--amber-glow);" onclick="openDuplicatesCheck()">Check Doppioni</button>
-        <button class="btn btn-outline" style="padding:6px 10px;font-size:12px;" onclick="openGenreAnalysis()">Analizza Generi</button>
-      </div>
+      <button class="btn btn-outline" style="padding:6px 10px;font-size:12px;" onclick="openGenreAnalysis()">Analizza Generi</button>
     </h2>
     <div id="kallaxGrid" class="kallax-grid"></div>
     <div class="card" id="cubeDetailCard">
@@ -1119,7 +1109,10 @@
   <section id="tab-collection" class="tab-view">
     <h2>
       <span id="colHeaderTitle">La Tua Collezione</span>
-      <button class="btn btn-amber" style="width:auto;padding:7px 12px;font-size:12px;" onclick="openWishModal()">+ Wishlist</button>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-outline" style="padding:6px 10px;font-size:12px;border-color:var(--amber);color:var(--amber-glow);" onclick="openDuplicatesCheck()">Check Doppioni</button>
+        <button class="btn btn-amber" style="width:auto;padding:7px 12px;font-size:12px;" onclick="openWishModal()">+ Wishlist</button>
+      </div>
     </h2>
 
     <div class="mode-switch">
@@ -1264,7 +1257,16 @@
 
   <!-- TAB 4: DJ LLOYD -->
   <section id="tab-lloyd" class="tab-view">
-    <h2>DJ Lloyd</h2>
+    <h2>
+      <span>DJ Lloyd</span>
+      <button type="button" class="cast-toggle-btn" id="btnCastToggle" onclick="toggleCastTardis()" title="Cast su T.A.R.D.I.S.">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/>
+          <line x1="2" y1="20" x2="2.01" y2="20"/>
+        </svg>
+        <span>T.A.R.D.I.S.</span>
+      </button>
+    </h2>
 
     <div class="mode-switch">
       <button id="btnLloydSuggest" class="mode-btn active" onclick="setLloydMode('suggest')">Consiglia Disco</button>
@@ -1813,8 +1815,9 @@
     const items = state.vinyls.filter(v => v.cube === code);
     document.getElementById('selectedCubeTitle').textContent = `Cubo ${code}`;
     document.getElementById('selectedCubeCount').textContent = `${items.length} vinili`;
+    const activeSubNames = (state.cubeSubNames && state.cubeSubNames[code]) ? state.cubeSubNames[code] : state.subNames;
     document.getElementById('subSectionsLegend').innerHTML =
-      state.subNames.map((n, i) => `<strong>S${i+1}:</strong> ${esc(n)}`).join(' &nbsp;•&nbsp; ');
+      activeSubNames.map((n, i) => `<strong>S${i+1}:</strong> ${esc(n)}`).join(' &nbsp;•&nbsp; ');
 
     ['list', 'crate'].forEach(m => {
       const btn = document.getElementById('sv-' + m);
@@ -3585,7 +3588,92 @@ Vuoi aggiungerlo comunque?`
     if (removed) syncDiscogsCollectionRemove(removed);
   }
 
-  /* ANALISI GENERI */
+  /* ANALISI GENERI & DISTRIBUZIONE PER PREPONDERANZA (5 SEZIONI PER CUBO) */
+  function normalizeGenreLabel(rawGenre) {
+    const raw = (rawGenre || 'Varie').split('/')[0].trim().replace(/\s+/g, ' ');
+    return raw
+      .split(/\s+/)
+      .map(w => w ? (w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()) : '')
+      .join(' ');
+  }
+
+  function buildPreponderancePlan() {
+    const cubes = getCubeCodes();
+    const totalSections = cubes.length * 5;
+    const capPerCube = Math.max(5, Number(state.settings.cubeCapacity) || 50);
+    const secCap = Math.max(1, Math.ceil(capPerCube / 5));
+
+    const countsMap = new Map();
+    state.vinyls.forEach(v => {
+      const label = normalizeGenreLabel(v.genre);
+      const key = label.toLowerCase();
+      if (!countsMap.has(key)) {
+        countsMap.set(key, { key, label, items: [] });
+      }
+      countsMap.get(key).items.push(v);
+    });
+
+    const sortedGenres = Array.from(countsMap.values())
+      .sort((a, b) => b.items.length - a.items.length);
+
+    // Ordina gli album per genere preponderante (decrescente) e poi per artista/titolo
+    const orderedVinyls = [];
+    sortedGenres.forEach(g => {
+      const gItems = [...g.items].sort((a, b) =>
+        (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '')
+      );
+      gItems.forEach(v => orderedVinyls.push({ vinyl: v, genreLabel: g.label }));
+    });
+
+    // Assegna in sequenza alle sezioni S1..S5 di ogni cubo rispettando la capienza della sezione
+    // Ogni cubo mantiene sempre 5 sezioni (anche se tutte dello stesso genere)
+    const sectionLabels = {};
+    const assignments = [];
+    let cursor = 0;
+
+    sortedGenres.forEach(g => {
+      const gItems = [...g.items].sort((a, b) =>
+        (a.artist || '').localeCompare(b.artist || '') || (a.title || '').localeCompare(b.title || '')
+      );
+      let remaining = gItems.length;
+      let idxInGenre = 0;
+      while (remaining > 0) {
+        const slotIdx = Math.min(cursor, totalSections - 1);
+        const cubeIdx = Math.floor(slotIdx / 5);
+        const subNum = (slotIdx % 5) + 1;
+        const cubeCode = cubes[cubeIdx] || cubes[cubes.length - 1];
+        const take = slotIdx === totalSections - 1 ? remaining : Math.min(remaining, secCap);
+
+        if (!sectionLabels[cubeCode]) sectionLabels[cubeCode] = ['-', '-', '-', '-', '-'];
+        sectionLabels[cubeCode][subNum - 1] = g.label;
+
+        for (let k = 0; k < take; k++) {
+          assignments.push({
+            id: gItems[idxInGenre++].id,
+            cube: cubeCode,
+            sub: subNum,
+            genreLabel: g.label
+          });
+        }
+        remaining -= take;
+        if (cursor < totalSections - 1) cursor++;
+      }
+    });
+
+    // Calcola etichetta di fallback S1..S5 globale dai 5 generi principali
+    const top5 = [0, 1, 2, 3, 4].map(i => sortedGenres[i] ? sortedGenres[i].label : (state.subNames[i] || 'Varie'));
+    cubes.forEach(c => {
+      if (!sectionLabels[c]) sectionLabels[c] = [...top5];
+      for (let s = 0; s < 5; s++) {
+        if (!sectionLabels[c][s] || sectionLabels[c][s] === '-') {
+          sectionLabels[c][s] = s > 0 ? sectionLabels[c][s - 1] : (top5[0] || 'Varie');
+        }
+      }
+    });
+
+    return { sortedGenres, assignments, sectionLabels, top5, cubes, secCap };
+  }
+
   function openGenreAnalysis() {
     const body = document.getElementById('genreAnalysisBody');
     if (!state.vinyls.length) {
@@ -3593,44 +3681,64 @@ Vuoi aggiungerlo comunque?`
       document.getElementById('genreModal').classList.add('open');
       return;
     }
-    const counts = {};
-    state.vinyls.forEach(v => {
-      const g = (v.genre || 'Varie').split('/')[0].trim();
-      counts[g] = (counts[g] || 0) + 1;
-    });
-    const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
-    const top5 = [0,1,2,3,4].map(i => sorted[i] ? sorted[i][0] : state.subNames[i]);
+
+    const plan = buildPreponderancePlan();
+    const sorted = plan.sortedGenres.map(g => [g.label, g.items.length]);
+
+    const cubesPreview = plan.cubes.map(c => {
+      const labels = plan.sectionLabels[c] || state.subNames;
+      return `
+        <div style="margin-bottom:6px;padding:7px 9px;background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:9px;">
+          <strong style="color:var(--amber-glow);">Cubo ${esc(c)}</strong>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">
+            ${labels.map((lbl, i) => `<strong>S${i+1}:</strong> ${esc(lbl)}`).join(' • ')}
+          </div>
+        </div>
+      `;
+    }).join('');
 
     body.innerHTML = `
       <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">
-        Distribuzione su <strong>${state.vinyls.length} vinili</strong>:
+        Distribuzione su <strong>${state.vinyls.length} vinili</strong> (~${plan.secCap} dischi per sezione, 5 sezioni per cubo):
       </div>
       ${sorted.map(([g, c]) => `<div class="badge badge-blue" style="margin:0 5px 6px 0;">${esc(g)}: ${c}</div>`).join('')}
-      <div style="margin-top:12px;font-size:12px;font-weight:700;color:var(--amber-glow);">Proposta nuove 5 sottosezioni:</div>
-      <div style="font-size:12px;margin:8px 0 12px 0;line-height:1.6;">
-        ${top5.map((n, i) => `<div>S${i+1}: <s>${esc(state.subNames[i])}</s> → <strong>${esc(n)}</strong></div>`).join('')}
+      <div style="margin-top:12px;font-size:12px;font-weight:700;color:var(--amber-glow);margin-bottom:6px;">
+        Proposta distribuzione per preponderanza:
       </div>
-      <button class="btn btn-amber" onclick='applyGenreReorg(${JSON.stringify(top5)})'>Applica Nomi & Riordina Vinili</button>
+      ${cubesPreview}
+      <button class="btn btn-amber" style="margin-top:10px;" onclick="applyGenreReorg()">Applica Distribuzione per Preponderanza</button>
     `;
     document.getElementById('genreModal').classList.add('open');
   }
 
-  function applyGenreReorg(newNames) {
-    state.subNames = newNames;
-    const cubes = getCubeCodes();
-    const sorted = [...state.vinyls].sort((a,b) => (a.artist || '').localeCompare(b.artist || ''));
-    sorted.forEach((v, idx) => {
-      const g = (v.genre || '').toLowerCase();
-      let subIdx = newNames.findIndex(n => g.includes(n.toLowerCase()));
-      if (subIdx === -1) subIdx = 4;
-      v.sub = subIdx + 1;
-      v.cube = cubes[Math.floor(idx / Math.max(1, Math.ceil(sorted.length / cubes.length)))] || cubes[0];
+  function applyGenreReorg() {
+    if (!state.vinyls.length) return;
+    const plan = buildPreponderancePlan();
+    const assignMap = new Map(plan.assignments.map(a => [a.id, a]));
+
+    state.cubeSubNames = plan.sectionLabels;
+    state.subNames = plan.top5;
+
+    state.vinyls.forEach(v => {
+      const a = assignMap.get(v.id);
+      if (a) {
+        v.cube = a.cube;
+        v.sub = a.sub;
+      }
     });
-    state.vinyls = sorted;
+
+    // Riordina anche la lista interna per cubo, sezione, artista e titolo
+    state.vinyls.sort((a, b) =>
+      String(a.cube || '').localeCompare(String(b.cube || '')) ||
+      (Number(a.sub) - Number(b.sub)) ||
+      (a.artist || '').localeCompare(b.artist || '') ||
+      (a.title || '').localeCompare(b.title || '')
+    );
+
     persistState();
     closeModal('genreModal');
     renderShelf();
-    showToast('Scaffale riorganizzato per genere!');
+    showToast('Scaffale riorganizzato per preponderanza!');
   }
 
   /* DJ LLOYD CON SWIPE STILE TINDER */
